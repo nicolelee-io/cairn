@@ -187,6 +187,52 @@ test('merge a tag into another from the Merge into… picker', async ({ page, ap
   expect((await api.getEntry(e2.entry.id)).tags).toEqual([into])
 })
 
+test("a tag row's menu goes straight to merge or delete, and Back closes", async ({
+  page,
+  api,
+  journal,
+}) => {
+  const [gone, from, into] = [word(), word(), word()]
+  const e1 = await api.createEntry({ journalId: journal.id, bodyMd: `Menu ${gone}`, tags: [gone] })
+  const e2 = await api.createEntry({ journalId: journal.id, bodyMd: `Menu ${from}`, tags: [from] })
+  await api.createEntry({ journalId: journal.id, bodyMd: `Menu ${into}`, tags: [into] })
+
+  await page.goto('/tags')
+  const list = page.getByRole('list', { name: 'Tags' })
+  const row = (t: string) => list.getByRole('button', { name: `Edit ${t}` })
+
+  // Delete… asks first; Cancel closes without passing through Edit tag.
+  await row(gone).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Delete…' }).click()
+  const del = page.getByRole('dialog', { name: `Delete “${gone}”?` })
+  await del.getByRole('button', { name: 'Cancel' }).click()
+  await expect(del).toBeHidden()
+  await expect(page.getByRole('dialog', { name: 'Edit tag' })).toBeHidden()
+  await row(gone).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Delete…' }).click()
+  await del.getByRole('button', { name: 'Delete' }).click()
+  await expect(row(gone)).toHaveCount(0)
+  expect((await api.getEntry(e1.entry.id)).tags).toEqual([])
+
+  // Merge into… opens the picker itself.
+  await row(from).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Merge into…' }).click()
+  const picker = page.getByRole('dialog', { name: `Merge “${from}” into` })
+  await picker.getByRole('searchbox', { name: 'Search tags' }).fill(into)
+  await picker.getByRole('button', { name: new RegExp(`^${into}`) }).click()
+  await page
+    .getByRole('dialog', { name: `Merge “${from}”?` })
+    .getByRole('button', { name: 'Merge' })
+    .click()
+  await expect(row(from)).toHaveCount(0)
+  expect((await api.getEntry(e2.entry.id)).tags).toEqual([into])
+
+  // Rename… is the Edit tag dialog.
+  await row(into).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Rename…' }).click()
+  await expect(page.getByRole('dialog', { name: 'Edit tag' })).toBeVisible()
+})
+
 test('offline, the editor still suggests the tags it knew, and new and existing tags save once online', async ({
   page,
   context,

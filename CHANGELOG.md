@@ -15,6 +15,8 @@ a minor release can include a database migration, a major one needs you to act w
 - Start of the week (Settings > Appearance): any day, Sunday by default, for every calendar (the Calendar
   view, Insights and the date picker). It is an account setting, so all your devices agree.
   Contains a database migration.
+- Manage tags rows have a context menu (right-click, press and hold, or the Menu key) with Rename,
+  Merge into and Delete.
 
 ### Changed
 

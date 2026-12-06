@@ -140,7 +140,7 @@ function tipSections(trashDays: number): Section[] {
         {
           icon: 'touch_app',
           title: 'Press and hold for more',
-          body: 'Press and hold (or right-click) an entry, a calendar day, a photo in Media or a prompt to see what you can do with it: pin, star, move, export, delete and more.',
+          body: 'Press and hold (or right-click) an entry, a calendar day, a photo in Media, a prompt or a tag in Manage tags to see what you can do with it: pin, star, move, export, delete and more.',
         },
         {
           icon: 'checklist',

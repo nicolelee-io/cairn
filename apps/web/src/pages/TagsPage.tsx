@@ -12,18 +12,22 @@ import { api, ApiError } from '../lib/api.ts'
 import { invalidateAfterTagChange, useTags } from '../lib/queries.ts'
 import { autofocusWithMouse } from '../lib/pointer.ts'
 import { useServerDown } from '../lib/serverStatus.ts'
+import { useMenuTrigger, type MenuAction } from '../lib/contextMenu.ts'
 import { Page } from './Page.tsx'
 import { LoadingState } from '../components/Spinner.tsx'
 
 const entries = (n: number) => `${n} ${n === 1 ? 'entry' : 'entries'}`
 
-/** Manage tags: every tag with its entry count; tap one to rename, merge or delete it. */
+/**
+ * Manage tags: every tag with its entry count; tap one to rename, merge or delete it, or open its
+ * context menu (right-click, long press, Menu key) to go straight to one of those.
+ */
 export function TagsPage() {
   const tags = useTags()
   // The same signal as the nav's Offline line. Renaming, merging and deleting need the server (they
   // aren't queued), so while it is down there is nothing to edit; the list is hidden with the rest.
   const down = useServerDown()
-  const [selected, setSelected] = useState<TagCount | null>(null)
+  const [selected, setSelected] = useState<{ tag: TagCount; start: Step } | null>(null)
   const list = tags.data?.tags ?? []
 
   return (
@@ -43,24 +47,11 @@ export function TagsPage() {
       {!down && (
         <ul aria-label="Tags" className="flex flex-col gap-2">
           {list.map((t) => (
-            <ListRow
+            <TagRow
               key={t.name}
-              as="button"
-              label={`Edit ${t.name}`}
-              onClick={() => setSelected(t)}
-              className="rounded-lg bg-surface-container-low"
-              lead={<Icon name="sell" className="size-5 shrink-0 text-on-surface-variant" />}
-              title={t.name}
-              end={<span className="text-sm text-on-surface-variant">{t.count}</span>}
-              trailing={
-                <Link
-                  to={`/?tag=${encodeURIComponent(t.name)}`}
-                  aria-label={`Open entries tagged ${t.name}`}
-                  className="state-layer grid size-10 shrink-0 place-items-center rounded-full text-on-surface-variant"
-                >
-                  <Icon name="chevron_right" />
-                </Link>
-              }
+              tag={t}
+              canMerge={list.length > 1}
+              onOpen={(start) => setSelected({ tag: t, start })}
             />
           ))}
         </ul>
@@ -68,8 +59,9 @@ export function TagsPage() {
       {/* Keyed so each tag opens with fresh form state. */}
       {!down && (
         <TagEditDialog
-          key={selected?.name ?? 'none'}
-          tag={selected}
+          key={selected ? `${selected.tag.name}:${selected.start}` : 'none'}
+          tag={selected?.tag ?? null}
+          start={selected?.start}
           others={list}
           onClose={() => setSelected(null)}
         />
@@ -78,20 +70,77 @@ export function TagsPage() {
   )
 }
 
+/** A tag's row: a tap opens Edit tag; its context menu goes straight to rename, merge or delete. */
+function TagRow({
+  tag: t,
+  canMerge,
+  onOpen,
+}: {
+  tag: TagCount
+  canMerge: boolean
+  onOpen: (start: Step) => void
+}) {
+  // Show entries is left out: the chevron beside the row is that.
+  const trigger = useMenuTrigger(
+    (): MenuAction[] => [
+      { id: 'rename', label: 'Rename…', icon: 'edit', run: () => onOpen('edit') },
+      ...(canMerge
+        ? [{ id: 'merge', label: 'Merge into…', icon: 'sell', run: () => onOpen('pick') } as const]
+        : []),
+      {
+        id: 'delete',
+        label: 'Delete…',
+        icon: 'delete',
+        destructive: true,
+        run: () => onOpen('delete'),
+      },
+    ],
+    t.name,
+  )
+  return (
+    <ListRow
+      liProps={trigger}
+      as="button"
+      label={`Edit ${t.name}`}
+      onClick={() => onOpen('edit')}
+      className="rounded-lg bg-surface-container-low"
+      lead={<Icon name="sell" className="size-5 shrink-0 text-on-surface-variant" />}
+      title={t.name}
+      end={<span className="text-sm text-on-surface-variant">{t.count}</span>}
+      trailing={
+        <Link
+          to={`/?tag=${encodeURIComponent(t.name)}`}
+          aria-label={`Open entries tagged ${t.name}`}
+          className="state-layer grid size-10 shrink-0 place-items-center rounded-full text-on-surface-variant"
+        >
+          <Icon name="chevron_right" />
+        </Link>
+      }
+    />
+  )
+}
+
 type Step = 'edit' | 'pick' | 'merge' | 'delete'
 
+/**
+ * Edit tag and the steps it leads to. `start` opens straight at a step (from the row's menu); going
+ * back from the step it started at closes, rather than showing the Edit tag dialog nobody asked for.
+ */
 function TagEditDialog({
   tag,
+  start = 'edit',
   others,
   onClose,
 }: {
   tag: TagCount | null
+  start?: Step
   others: TagCount[]
   onClose: () => void
 }) {
   const qc = useQueryClient()
   const [name, setName] = useState(tag?.name ?? '')
-  const [step, setStep] = useState<Step>('edit')
+  const [step, setStep] = useState<Step>(start)
+  const back = (to: Step) => (start === step ? onClose() : setStep(to))
   // The tag chosen in the "Merge into…" picker; null when the merge comes from typing an existing name.
   const [picked, setPicked] = useState<string | null>(null)
   const done = () => {
@@ -208,12 +257,12 @@ function TagEditDialog({
       {tag && (
         <Dialog
           open={step === 'pick'}
-          onClose={() => setStep('edit')}
+          onClose={() => back('edit')}
           title={`Merge “${tag.name}” into`}
         >
           <TagPicker
             tags={mergeTargets}
-            onBack={() => setStep('edit')}
+            onBack={() => back('edit')}
             onPick={(t) => {
               setPicked(t.name)
               setStep('merge')
@@ -248,7 +297,7 @@ function TagEditDialog({
       {tag && (
         <ConfirmDialog
           open={step === 'delete'}
-          onClose={() => setStep('edit')}
+          onClose={() => back('edit')}
           title={`Delete “${tag.name}”?`}
           confirmLabel="Delete"
           pending={busy}
