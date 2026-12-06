@@ -59,7 +59,7 @@ test('restore a deleted journal with its entries', async ({ page, api, journal }
   await api.deleteJournal(journal.id)
 
   await page.goto('/journals')
-  await page.getByRole('link', { name: /^Trash/ }).click()
+  await page.getByRole('link', { name: /^Trash \(\d+\)$/ }).click()
   await expect(page.getByText(journal.name, { exact: true })).toBeVisible()
   await restoreItem(page, journal.name)
   await expect(page.getByRole('status')).toContainText(`${journal.name} restored`)

@@ -87,6 +87,13 @@ export function EntryEditor({
   const wide = useMediaQuery('(min-width: 840px)')
   const [typing, setTyping] = useState(false)
   const toolbarBox = useRef<HTMLDivElement>(null)
+  // The sticky header and, from `expanded`, the toolbar pinned under it: the text scrolls under them.
+  const formRef = useRef<HTMLFormElement>(null)
+  const topToolbar = useRef<HTMLDivElement>(null)
+  const topCover = useCallback(() => {
+    const pinned = topToolbar.current ?? formRef.current?.querySelector(':scope > header')
+    return pinned?.getBoundingClientRect().bottom ?? 0
+  }, [])
 
   const draft = useEntryDraft({ userId, journals, source })
   const {
@@ -353,6 +360,7 @@ export function EntryEditor({
 
   return (
     <form
+      ref={formRef}
       className="@container mx-auto flex min-h-dvh w-full max-w-(--content-w) flex-col px-4 medium:px-8"
       onSubmit={(e) => {
         e.preventDefault()
@@ -477,7 +485,10 @@ export function EntryEditor({
       )}
 
       {wide && (
-        <div className="sticky top-14 z-10 -mx-4 bg-background px-2 pb-1 medium:-mx-8 medium:px-6">
+        <div
+          ref={topToolbar}
+          className="sticky top-14 z-10 -mx-4 bg-background px-2 pb-1 medium:-mx-8 medium:px-6"
+        >
           <Toolbar
             target={editor}
             onAddPhotos={() => photoInput.current?.click()}
@@ -524,8 +535,7 @@ export function EntryEditor({
           caretAtEnd={source.kind === 'new' && !!source.prompt}
           // The phone toolbar covers the bottom of the screen.
           bottomMargin={wide ? 160 : 64}
-          // The sticky header (56px), plus the toolbar row under it with a mouse.
-          topMargin={wide ? 120 : 64}
+          topCover={topCover}
           source={sourceMode}
           onOpenPhoto={setViewing}
           onFiles={photoUploads.add}

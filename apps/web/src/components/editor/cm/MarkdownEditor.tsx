@@ -109,7 +109,7 @@ export function MarkdownEditor({
   autoFocus,
   caretAtEnd,
   bottomMargin = 0,
-  topMargin = 0,
+  topCover,
   source = false,
   onOpenPhoto,
   onFiles,
@@ -125,8 +125,12 @@ export function MarkdownEditor({
   caretAtEnd?: boolean
   /** Px at the bottom of the screen that something else covers (the phone toolbar). */
   bottomMargin?: number
-  /** Space the sticky header (and, with a mouse, the toolbar) covers at the top of the screen. */
-  topMargin?: number
+  /**
+   * Where whatever is pinned over the top of the text (the sticky header, and the toolbar under it
+   * with a mouse) ends, as a viewport y. Measured each time, since it covers the text only once
+   * the page has scrolled under it.
+   */
+  topCover?: () => number
   /** Plain markdown, nothing styled or rendered in place. */
   source?: boolean
   onOpenPhoto: (id: string) => void
@@ -149,7 +153,7 @@ export function MarkdownEditor({
     onFiles,
     onFocusChange,
     bottomMargin,
-    topMargin,
+    topCover,
     onOpenPhoto,
     slash,
   })
@@ -159,7 +163,7 @@ export function MarkdownEditor({
       onFiles,
       onFocusChange,
       bottomMargin,
-      topMargin,
+      topCover,
       onOpenPhoto,
       slash,
     }
@@ -197,10 +201,17 @@ export function MarkdownEditor({
             autocapitalize: 'sentences',
           }),
           // Keeps the caret clear of the header above and the toolbar over the bottom of the screen.
-          EditorView.scrollMargins.of(() => ({
-            top: props.current.topMargin,
-            bottom: props.current.bottomMargin,
-          })),
+          // The top margin is only the part of the editor's visible area the header covers: a fixed
+          // one would also count the header above an unscrolled editor, and CodeMirror would then
+          // treat the first lines as hidden and hide the slash menu and link pill on them.
+          EditorView.scrollMargins.of((view) => {
+            const cover = props.current.topCover?.() ?? 0
+            const visibleTop = Math.max(0, view.scrollDOM.getBoundingClientRect().top)
+            return {
+              top: Math.max(0, cover - visibleTop),
+              bottom: props.current.bottomMargin,
+            }
+          }),
           followCaret,
           EditorView.updateListener.of((u) => {
             if (u.docChanged && !u.transactions.some((t) => t.annotation(External))) {

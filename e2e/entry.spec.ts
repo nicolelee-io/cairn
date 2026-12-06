@@ -91,6 +91,27 @@ test('an Open link pill appears while the caret is in a link', async ({ page, jo
   expect((await popup).url()).toContain('example.com/pill')
 })
 
+test('moving the caret up past the top keeps it below the header', async ({
+  page,
+  api,
+  journal,
+}) => {
+  const lines = Array.from({ length: 80 }, (_, i) => `Line ${i + 1}`).join('\n')
+  const { entry } = await api.createEntry({ journalId: journal.id, bodyMd: `# Long\n\n${lines}` })
+  await page.goto(`/j/${journal.id}/entry/${entry.id}/edit`)
+  await page.locator('.cm-content').click()
+  await page.keyboard.press('Control+End')
+  for (let i = 0; i < 40; i++) await page.keyboard.press('ArrowUp')
+  const header = await page.locator('form > header').boundingBox()
+  // The browser draws the caret, so measure the line it is on.
+  const caretTop = await page.evaluate(() => {
+    const node = document.getSelection()?.focusNode
+    const el = node instanceof Element ? node : node?.parentElement
+    return el?.closest('.cm-line')?.getBoundingClientRect().top ?? -1
+  })
+  expect(caretTop).toBeGreaterThanOrEqual(header!.y + header!.height)
+})
+
 test('clicking the empty space below a short text puts the caret in the text', async ({
   page,
   journal,
