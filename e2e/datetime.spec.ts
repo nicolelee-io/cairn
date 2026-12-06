@@ -1,5 +1,5 @@
-import type { Page } from '@playwright/test'
-import { expect, test } from './helpers/test.ts'
+import type { Locator, Page } from '@playwright/test'
+import { expect, isPhone, test } from './helpers/test.ts'
 import { entriesPane, entryPane } from './helpers/ui.ts'
 
 const DENVER = 'America/Denver'
@@ -70,4 +70,117 @@ test('changing only the timezone keeps the wall clock', async ({ page, api, jour
   expect(saved.timezone).toBe('Asia/Tokyo')
   // Noon in Tokyo (UTC+9) on 10 April.
   expect(saved.createdAt).toBe(Date.UTC(2026, 3, 10, 3))
+})
+
+// On a touch screen the time field is a button that opens the wheels; with a mouse it is a text box
+// with a clock button beside it.
+async function openWheels(page: Page, phone: boolean) {
+  const dialog = await openDateDialog(page)
+  if (phone) await dialog.getByRole('button', { name: /\d:\d\d [AP]M/ }).click()
+  else await dialog.getByRole('button', { name: 'Time wheels' }).click()
+  return dialog
+}
+const shownTime = (dialog: Locator, phone: boolean) =>
+  phone
+    ? dialog.getByRole('button', { name: /\d:\d\d [AP]M/ })
+    : dialog.getByRole('textbox', { name: 'Time' })
+
+test('the time wheels: keys, a scroll and a tap all set what sits in the middle', async ({
+  page,
+  api,
+  journal,
+}, info) => {
+  const phone = isPhone(info.project.name)
+  const { entry } = await api.createEntry({
+    journalId: journal.id,
+    bodyMd: '# Wheel time',
+    createdAt: denverNoon(4, 12),
+    timezone: DENVER,
+  })
+  await page.goto(`/j/${journal.id}/entry/${entry.id}/edit`)
+  const dialog = await openWheels(page, phone)
+  const hour = dialog.getByRole('spinbutton', { name: 'Hour' })
+  const minute = dialog.getByRole('spinbutton', { name: 'Minute' })
+  const meridiem = dialog.getByRole('spinbutton', { name: 'AM or PM' })
+
+  // Keys: Up steps one, PageUp five, Home goes to the first hour; they never wrap.
+  await minute.focus()
+  await page.keyboard.press('PageUp')
+  await page.keyboard.press('ArrowUp')
+  await expect(minute).toHaveAttribute('aria-valuetext', '06')
+  await hour.focus()
+  await page.keyboard.press('Home')
+  await page.keyboard.press('ArrowDown')
+  await expect(hour).toHaveAttribute('aria-valuetext', '1')
+
+  // A scroll: whatever row the wheel settles on is the value.
+  await minute.evaluate((el) => el.scrollTo({ top: 30 * 40 }))
+  await expect(minute).toHaveAttribute('aria-valuetext', '30')
+
+  // A tap rolls the row into the middle, which then becomes the value.
+  await meridiem.getByText('AM', { exact: true }).click()
+  await expect(meridiem).toHaveAttribute('aria-valuetext', 'AM')
+  const shown = shownTime(dialog, phone)
+  if (phone) await expect(shown).toHaveAccessibleName(/1:30 AM/)
+  else await expect(shown).toHaveValue('1:30 AM')
+
+  await dialog.getByRole('button', { name: 'Done' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(entryPane(page).getByRole('article')).toContainText('1:30 AM')
+  // 1:30 AM in Denver (UTC-6) on 12 April.
+  expect((await api.getEntry(entry.id)).entry.createdAt).toBe(Date.UTC(2026, 3, 12, 7, 30))
+})
+
+test('with a mouse: drag a wheel, or type a time', async ({ page, api, journal }, info) => {
+  test.skip(isPhone(info.project.name), 'a touch screen has no text box and drags natively')
+  const { entry } = await api.createEntry({
+    journalId: journal.id,
+    bodyMd: '# Typed time',
+    createdAt: denverNoon(4, 14),
+    timezone: DENVER,
+  })
+  await page.goto(`/j/${journal.id}/entry/${entry.id}/edit`)
+  const dialog = await openWheels(page, false)
+  const field = dialog.getByRole('textbox', { name: 'Time' })
+  const minute = dialog.getByRole('spinbutton', { name: 'Minute' })
+
+  // Dragging up by three rows (40px each) moves the minute from 00 to 03.
+  const box = (await minute.boundingBox())!
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  for (let step = 1; step <= 6; step++) await page.mouse.move(x, y - step * 20)
+  await page.mouse.up()
+  await expect(minute).toHaveAttribute('aria-valuetext', '03')
+  await expect(field).toHaveValue('12:03 PM')
+
+  // A scroll-wheel notch (100px) moves one row, not the two or three it would scroll natively.
+  await page.mouse.wheel(0, 100)
+  await expect(minute).toHaveAttribute('aria-valuetext', '04')
+  await page.mouse.wheel(0, 100)
+  await page.mouse.wheel(0, 100)
+  await expect(minute).toHaveAttribute('aria-valuetext', '06')
+  await page.mouse.wheel(0, -100)
+  await expect(minute).toHaveAttribute('aria-valuetext', '05')
+  await expect(field).toHaveValue('12:05 PM')
+
+  // Typing: Enter applies it (and doesn't submit the editor); no AM/PM keeps the half shown.
+  await field.click()
+  await field.fill('4:45')
+  await page.keyboard.press('Enter')
+  await expect(field).toHaveValue('4:45 PM')
+  await expect(minute).toHaveAttribute('aria-valuetext', '45')
+  // Something that isn't a time puts the old one back.
+  await field.fill('teatime')
+  await page.keyboard.press('Tab')
+  await expect(field).toHaveValue('4:45 PM')
+  await field.fill('9:05a')
+  await page.keyboard.press('Enter')
+  await expect(field).toHaveValue('9:05 AM')
+
+  await dialog.getByRole('button', { name: 'Done' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(entryPane(page).getByRole('article')).toContainText('9:05 AM')
+  expect((await api.getEntry(entry.id)).entry.createdAt).toBe(Date.UTC(2026, 3, 14, 15, 5))
 })

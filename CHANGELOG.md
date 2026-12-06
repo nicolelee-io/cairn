@@ -18,6 +18,9 @@ a minor release can include a database migration, a major one needs you to act w
 
 ### Changed
 
+- The time picker is now a set of wheels: scroll, drag or tap, and whatever sits in the band across
+  the middle is the time. With a mouse and keyboard you can also type a time (such as `3:45 pm` or
+  `1545`) into the field; in the wheels, Up and Down step and Page Up and Page Down jump five minutes.
 - On a phone, the place dialog shows your three most recent places with "Show more" for the rest,
   so the list no longer fills the screen.
 

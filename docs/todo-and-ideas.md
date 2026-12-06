@@ -16,8 +16,6 @@ Features and ideas to build; finished ones move to [todo-completed.md](todo-comp
 
 Planned for 1.1.0 (with the bugs marked 1.1 in [tech-debt.md](tech-debt.md)).
 
-- Polish: time picker as wheels. Keep the hour, minute and AM/PM columns, but make them wheels: a fixed highlight band in the middle, the column snaps (CSS scroll-snap) and whatever sits in the band is the value, so there is no separate tap to pick. Tapping a value scrolls it into the band. Hours and minutes stop at their ends (no wrap-around, decided 2026-12-06; iOS loops them, could come later). Keep the keyboard handling in `editor/TimeField.tsx` (Up/Down within a column, Left/Right between them). _Est: Sonnet, M._
-
 - Context menus on tags: rename, merge, delete on Manage tags rows. The menu component and `useMenuTrigger` already exist (`lib/contextMenu.ts`). _Est: Sonnet, S (the dialogs exist)._
 
 ## Soon
