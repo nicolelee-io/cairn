@@ -206,7 +206,11 @@ export function quickJournals(journals: Journal[], n = QUICK_JOURNALS): Journal[
   return active.length < 2 ? [] : active.slice(0, n)
 }
 
-/** The New entry button's long-press menu: one row per journal; `current` is where a plain tap goes. */
+/**
+ * The New entry button's long-press menu: one row per journal; `current` is where a plain tap goes.
+ * From All Entries the entry is written to the chosen journal but the list stays on All Entries
+ * (`/new?j=`), so saving comes back there.
+ */
 export function useNewEntryMenu(current: string | undefined): () => MenuAction[] {
   const navigate = useNavigate()
   const journals = useJournals().data
@@ -218,6 +222,6 @@ export function useNewEntryMenu(current: string | undefined): () => MenuAction[]
       icon: 'edit',
       dot: j.color ?? '',
       checked: j.id === (current ?? me?.defaultJournalId),
-      run: () => void navigate(`/j/${j.id}/new`),
+      run: () => void navigate(current ? `/j/${j.id}/new` : `/new?j=${j.id}`),
     }))
 }

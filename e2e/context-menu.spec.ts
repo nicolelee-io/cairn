@@ -1,5 +1,5 @@
 import { expect, test } from './helpers/test.ts'
-import { entriesPane, fab, openNav } from './helpers/ui.ts'
+import { entriesPane, fab, openNav, typeInEditor } from './helpers/ui.ts'
 
 // The right-click menu. Playwright's phone and desktop projects both click with a mouse, so the
 // long press and the iOS-only ⋮ button on cards are only checked by hand.
@@ -67,11 +67,16 @@ test('the New entry button: right-click offers up to four journals to start in',
   await page.goto('/')
   await fab(page).click({ button: 'right' })
   // Parallel specs add journals too, so only the shape is checked: 2 to 4 rows, and a pick opens
-  // the editor in that journal.
+  // the editor for that journal while the list stays on All Entries.
   const rows = page.getByRole('menuitem')
   await expect(rows.first()).toBeVisible()
   expect(await rows.count()).toBeGreaterThanOrEqual(2)
   expect(await rows.count()).toBeLessThanOrEqual(4)
   await rows.last().click()
-  await expect(page).toHaveURL(/\/j\/[^/]+\/new$/)
+  await expect(page).toHaveURL(/\/new\?j=[^/&]+$/)
+  // Saving comes back to the entry under All Entries, not inside its journal.
+  await typeInEditor(page, `FAB menu stays ${Date.now()}`)
+  await page.getByRole('button', { name: 'Save and close' }).click()
+  await expect(page).toHaveURL(/^[^?#]*\/entry\/[^/]+$/)
+  await expect(page).not.toHaveURL(/\/j\//)
 })

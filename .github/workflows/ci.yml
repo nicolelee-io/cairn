@@ -89,6 +89,7 @@ jobs:
             GIT_SHA=${{ github.sha }}
             BUILD_DATE=${{ steps.built.outputs.at }}
           tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
       # The backup sidecar, a separate small image (backup/Dockerfile).
@@ -100,6 +101,7 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: ${{ steps.meta-backup.outputs.tags }}
+          labels: ${{ steps.meta-backup.outputs.labels }}
           cache-from: type=gha,scope=backup
           cache-to: type=gha,mode=max,scope=backup
 

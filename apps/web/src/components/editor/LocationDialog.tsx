@@ -295,7 +295,7 @@ function PlaceBody({
       {(down || debounced.length < 2) && recent.data && recent.data.places.length > 0 && (
         <div className="flex flex-col gap-1">
           <p className="px-3 text-xs tracking-wide text-on-surface-variant uppercase">Recent</p>
-          <ul className="-mx-2 flex flex-col">
+          <ul className="-mx-1 flex flex-col">
             {recent.data.places.map((p) => (
               <li key={p.googlePlaceId ?? `${p.latitude},${p.longitude}`}>
                 <button
@@ -343,7 +343,7 @@ function PlaceBody({
         <p className="text-sm text-on-surface-variant">No places found.</p>
       )}
       {!down && search.data && search.data.suggestions.length > 0 && (
-        <ul className="-mx-2 flex flex-col">
+        <ul className="-mx-1 flex flex-col">
           {search.data.suggestions.map((s) => (
             <li key={s.placeId}>
               <button

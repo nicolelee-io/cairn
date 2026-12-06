@@ -7,6 +7,14 @@ a minor release can include a database migration, a major one needs you to act w
 
 ## [Unreleased]
 
+### Fixed
+
+- A new entry started from All Entries in a journal picked from the New entry button's menu now
+  returns to All Entries after saving, instead of opening that journal.
+- The place dialog no longer scrolls a few pixels sideways.
+- The published images now carry the standard OCI labels (source, revision, version), so the
+  packages link back to the repository.
+
 ## [1.0.0] - 2026-11-14
 
 The first public release.

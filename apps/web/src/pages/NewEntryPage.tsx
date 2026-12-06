@@ -11,7 +11,8 @@ export function NewEntryPage() {
   const me = useMe().data
   const journals = useJournals()
   const params = useSearchParams()[0]
-  // The journal being browsed (/j/:id/new); `?j=` is the older spelling.
+  // The journal being browsed (/j/:id/new), or one chosen from All Entries (`/new?j=`), which
+  // writes there while the list stays on All Entries.
   const requested = useBrowseParams().journalId ?? params.get('j')
   const draftId = params.get('draft') ?? undefined
   // `?prompt=` starts the entry from a writing prompt (Prompts page); a kept draft wins over it.
