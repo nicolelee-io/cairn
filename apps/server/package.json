@@ -30,5 +30,5 @@
     "@types/yazl": "^3.3.1",
     "drizzle-kit": "^0.31.11"
   },
-  "version": "1.0.0"
+  "version": "1.1.0"
 }

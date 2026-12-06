@@ -7,6 +7,11 @@ a minor release can include a database migration, a major one needs you to act w
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-06
+
+This release contains a database migration, which runs by itself on startup after taking a
+snapshot. To go back to 1.0 afterwards, restore that snapshot (`/data/backups/pre-migrate-*.db`).
+
 ### Added
 
 - Weather falls back to the other source: with a Google key saved, when the chosen weather source
