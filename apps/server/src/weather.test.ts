@@ -8,6 +8,7 @@ import { googleWeather } from './weather/google.ts'
 import { openMeteoWeather } from './weather/openMeteo.ts'
 import type { NewWeather } from './repo/imports.ts'
 import { withWeatherCache, type WeatherCache } from './weather/cache.ts'
+import { withFallback } from './weather/fallback.ts'
 import { WeatherError, type WeatherProvider } from './weather/provider.ts'
 import { refreshWeather, refreshWeatherFromCache } from './weather/service.ts'
 
@@ -620,5 +621,74 @@ describe('weather from the editor preview', () => {
     expect(refreshWeatherFromCache(db, provider, userId, e.id, NOW)).toBe('ok')
     expect(refreshWeatherFromCache(db, undefined, userId, e.id, NOW)).toBe('no_key')
     expect(refreshWeatherFromCache(db, provider, userId, 'nope', NOW)).toBe('not_found')
+  })
+})
+
+describe('weather fallback', () => {
+  const row = (source: 'open-meteo' | 'google') =>
+    ({ condition: 'clear', tempC: 10, source, fetchedAt: NOW }) as unknown as NewWeather
+  const fake = (answer: () => NewWeather | null) => {
+    const calls = { n: 0 }
+    const provider: WeatherProvider = {
+      lookup: () => {
+        calls.n++
+        return Promise.resolve(answer())
+      },
+    }
+    return { calls, provider }
+  }
+  const failing = (message: string) =>
+    fake(() => {
+      throw new WeatherError(message)
+    })
+  const quiet = () => vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+  it('uses the chosen source and never asks the other when it answers', async () => {
+    const a = fake(() => row('open-meteo'))
+    const b = fake(() => row('google'))
+    expect((await withFallback(a.provider, b.provider).lookup(1, 2, NOW, NOW))?.source).toBe(
+      'open-meteo',
+    )
+    expect(b.calls.n).toBe(0)
+  })
+
+  it('asks the other when the chosen one fails or has nothing for that time', async () => {
+    const warn = quiet()
+    const b = fake(() => row('google'))
+    const down = withFallback(failing('Open-Meteo answered 503').provider, b.provider)
+    expect((await down.lookup(1, 2, NOW, NOW))?.source).toBe('google')
+    // Google has nothing older than a day; Open-Meteo fills in.
+    const old = withFallback(fake(() => null).provider, fake(() => row('open-meteo')).provider)
+    expect((await old.lookup(1, 2, NOW, NOW))?.source).toBe('open-meteo')
+    warn.mockRestore()
+  })
+
+  it("keeps the chosen source's outcome when the other has nothing either", async () => {
+    const warn = quiet()
+    // Failed, and the other has nothing: still a failure, with the first reason.
+    const p = withFallback(failing('first').provider, fake(() => null).provider)
+    await expect(p.lookup(1, 2, NOW, NOW)).rejects.toThrow(/^first$/)
+    // Both failed: one error with both reasons.
+    const both = withFallback(failing('first').provider, failing('second').provider)
+    await expect(both.lookup(1, 2, NOW, NOW)).rejects.toThrow('first; then second')
+    // Nothing for that time, and the other failed: still just nothing.
+    const none = withFallback(fake(() => null).provider, failing('second').provider)
+    expect(await none.lookup(1, 2, NOW, NOW)).toBeNull()
+    warn.mockRestore()
+  })
+
+  it('is used only when there is a Google key, in the order the admin chose', async () => {
+    const warn = quiet()
+    const fetchImpl = vi.fn((url: string | URL | Request) =>
+      String(url).includes('open-meteo') ? json({ reason: 'down' }, 503) : json(current),
+    ) as unknown as typeof fetch
+    const { db } = memoryDb()
+    const keys = googleKeys(db, undefined, fetchImpl)
+    const at = Date.now()
+    // No key: Open-Meteo alone, so its failure stands.
+    await expect(keys.weather()!.lookup(1, 2, at)).rejects.toThrow(WeatherError)
+    keys.set('K')
+    expect((await keys.weather()!.lookup(1, 2, at))?.source).toBe('google')
+    warn.mockRestore()
   })
 })

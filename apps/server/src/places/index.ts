@@ -6,6 +6,7 @@ import {
   type CachedWeatherProvider,
   type WeatherCache,
 } from '../weather/cache.ts'
+import { withFallback } from '../weather/fallback.ts'
 import { googleWeather } from '../weather/google.ts'
 import { openMeteoWeather } from '../weather/openMeteo.ts'
 import { weatherSetting } from '../weather/settings.ts'
@@ -28,12 +29,19 @@ export function googleKeys(db: Db, envKey?: string, fetchImpl?: typeof fetch) {
   const weatherChoice = weatherSetting(db)
   // Answers kept for a few minutes, so the editor's preview and the Save after it ask once.
   const weatherCache: WeatherCache = new Map()
-  /** Automatic weather from the admin's chosen provider; Google's needs the key (else none). */
+  /**
+   * Automatic weather from the admin's chosen provider, falling back to the other one when there is
+   * a Google key (`withFallback`). Google chosen with no key gives none, as before.
+   */
   const weather = (): CachedWeatherProvider | undefined => {
-    if (weatherChoice.get() === 'open-meteo')
-      return withWeatherCache(openMeteoWeather(fetchImpl), 'open-meteo', weatherCache)
+    const choice = weatherChoice.get()
     const key = current()
-    return key ? withWeatherCache(googleWeather(key, fetchImpl), 'google', weatherCache) : undefined
+    const openMeteo = openMeteoWeather(fetchImpl)
+    const google = key ? googleWeather(key, fetchImpl) : undefined
+    const chosen = choice === 'open-meteo' ? openMeteo : google
+    if (!chosen) return undefined
+    const other = choice === 'open-meteo' ? google : openMeteo
+    return withWeatherCache(other ? withFallback(chosen, other) : chosen, choice, weatherCache)
   }
   return {
     provider,

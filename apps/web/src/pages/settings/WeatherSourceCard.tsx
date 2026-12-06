@@ -26,27 +26,28 @@ export function WeatherSourceCard() {
           value={current.provider}
           options={[
             { value: 'open-meteo', label: 'Open-Meteo' },
-            { value: 'google', label: 'Google (last 24 hours only)' },
+            { value: 'google', label: 'Google (Open-Meteo for older entries)' },
           ]}
           onChange={(v) => save.mutate(v as WeatherProvider)}
         />
       </div>
       <p className="text-sm text-on-surface-variant">
         Where entries with a place get their weather. Open-Meteo is free, needs no key and has
-        history for any date, so it is the recommended choice. Weather already on entries stays as
-        it is.
+        history for any date, so it is the recommended choice. With a Google key saved, the other
+        source is asked when the chosen one fails or has nothing for that time. Weather already on
+        entries stays as it is.
       </p>
       {current.provider === 'google' && (
         <div
           role="note"
-          className="flex flex-col gap-1 rounded-lg bg-error-container px-4 py-3 text-sm text-on-error-container"
+          className="flex flex-col gap-1 rounded-lg bg-secondary-container px-4 py-3 text-sm text-on-secondary-container"
         >
           <p className="font-medium">Google only has weather for the last 24 hours.</p>
           <p>
             An entry dated earlier than that (written for a past day, edited later, or given a place
-            after the first day) gets no weather at all. It also uses the Google key above
-            {current.googleConfigured ? '' : ' (none saved yet, so no weather is added)'}, and
-            Google may bill for those requests. Switch back to Open-Meteo unless you need Google.
+            after the first day) gets its weather from Open-Meteo instead. Google uses the key above
+            {current.googleConfigured ? '' : ' (none saved yet, so no weather is added)'}, and may
+            bill for those requests.
           </p>
         </div>
       )}

@@ -7,6 +7,12 @@ a minor release can include a database migration, a major one needs you to act w
 
 ## [Unreleased]
 
+### Added
+
+- Weather falls back to the other source: with a Google key saved, when the chosen weather source
+  fails or has nothing for an entry's time, Cairn asks the other one. With Google chosen, entries
+  older than 24 hours now get weather from Open-Meteo.
+
 ### Fixed
 
 - A new entry started from All Entries in a journal picked from the New entry button's menu now

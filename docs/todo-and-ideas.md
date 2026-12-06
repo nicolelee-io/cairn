@@ -16,8 +16,6 @@ Features and ideas to build; finished ones move to [todo-completed.md](todo-comp
 
 Planned for 1.1.0 (with the bugs marked 1.1 in [tech-debt.md](tech-debt.md)).
 
-- Weather fallback: when the chosen weather source fails (an error or timeout, not "no data for that time"), try the other one if it can answer. Both have failed in real use. Google only covers the last 24 hours, so the fallback to Google only helps recent entries; Open-Meteo can stand in for Google at any time. No fusion of readings, just one source per fetch; the entry's stored `source` records which one answered. Without a Google key there is nothing to fall back to. _Est: Sonnet, S (in `weather/service.ts`, plus tests for each order)._
-
 - Polish: time picker as wheels. Keep the hour, minute and AM/PM columns, but make them wheels: a fixed highlight band in the middle, the column snaps (CSS scroll-snap) and whatever sits in the band is the value, so there is no separate tap to pick. Tapping a value scrolls it into the band. Hours and minutes stop at their ends (no wrap-around, decided 2026-12-06; iOS loops them, could come later). Keep the keyboard handling in `editor/TimeField.tsx` (Up/Down within a column, Left/Right between them). _Est: Sonnet, M._
 
 - Start of the week as an account setting (Sunday or Monday; default from the browser's locale where `Intl.Locale` week info is available, else Sunday). It changes how data is shown, so it is per account, the same on every device. `lib/calendar.ts` assumes Sunday today; its users are the editor's date picker, the Calendar view and the Insights mood calendar. _Est: Sonnet, S to M._
