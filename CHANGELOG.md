@@ -13,6 +13,11 @@ a minor release can include a database migration, a major one needs you to act w
   fails or has nothing for an entry's time, Cairn asks the other one. With Google chosen, entries
   older than 24 hours now get weather from Open-Meteo.
 
+### Changed
+
+- On a phone, the place dialog shows your three most recent places with "Show more" for the rest,
+  so the list no longer fills the screen.
+
 ### Fixed
 
 - A new entry started from All Entries in a journal picked from the New entry button's menu now

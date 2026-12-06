@@ -17,11 +17,15 @@ import { bareLocation, locationLabel } from '../../lib/location.ts'
 import { moveFocus } from '../../lib/moveFocus.ts'
 import { isUnreachable } from '../../lib/outbox.ts'
 import { autofocusWithMouse } from '../../lib/pointer.ts'
+import { useMediaQuery } from '../../lib/useMediaQuery.ts'
 import { useServerDown } from '../../lib/serverStatus.ts'
 import { Icon } from '../Icon.tsx'
 import { OfflineNote } from '../NeedsConnection.tsx'
 import { Button } from '../ui/button.tsx'
 import { Dialog, DialogActions } from '../ui/dialog.tsx'
+
+/** Recent places shown before "Show more": a phone's dialog fills the screen with all eight. */
+const RECENT_ON_PHONE = 3
 
 const row =
   'state-layer flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left disabled:opacity-40'
@@ -155,6 +159,9 @@ function PlaceBody({
     queryFn: () => api('/entries/recent-places', { schema: RecentPlacesSchema }),
     staleTime: 30_000,
   })
+  // A phone shows the first few and a "Show more"; a wider screen has room for all of them.
+  const recentShown = useMediaQuery('(min-width: 600px)') ? Infinity : RECENT_ON_PHONE
+  const [allRecent, setAllRecent] = useState(false)
 
   // Distinct spots, rounded to ~10m, so ten photos from one place are one choice.
   const photoSpots = useMemo(() => {
@@ -296,26 +303,38 @@ function PlaceBody({
         <div className="flex flex-col gap-1">
           <p className="px-3 text-xs tracking-wide text-on-surface-variant uppercase">Recent</p>
           <ul className="-mx-1 flex flex-col">
-            {recent.data.places.map((p) => (
-              <li key={p.googlePlaceId ?? `${p.latitude},${p.longitude}`}>
-                <button
-                  type="button"
-                  className={row}
-                  data-row=""
-                  disabled={!!busy}
-                  onClick={() => onApply(p)}
-                >
-                  <Icon name="location_on" className="size-5 shrink-0 text-on-surface-variant" />
-                  <span className="min-w-0">
-                    <span className="block truncate">{p.placeName ?? p.locality}</span>
-                    <span className="block truncate text-sm text-on-surface-variant">
-                      {[p.placeName ? p.locality : null, p.region].filter(Boolean).join(', ')}
+            {(allRecent ? recent.data.places : recent.data.places.slice(0, recentShown)).map(
+              (p) => (
+                <li key={p.googlePlaceId ?? `${p.latitude},${p.longitude}`}>
+                  <button
+                    type="button"
+                    className={row}
+                    data-row=""
+                    disabled={!!busy}
+                    onClick={() => onApply(p)}
+                  >
+                    <Icon name="location_on" className="size-5 shrink-0 text-on-surface-variant" />
+                    <span className="min-w-0">
+                      <span className="block truncate">{p.placeName ?? p.locality}</span>
+                      <span className="block truncate text-sm text-on-surface-variant">
+                        {[p.placeName ? p.locality : null, p.region].filter(Boolean).join(', ')}
+                      </span>
                     </span>
-                  </span>
-                </button>
-              </li>
-            ))}
+                  </button>
+                </li>
+              ),
+            )}
           </ul>
+          {!allRecent && recent.data.places.length > recentShown && (
+            <Button
+              variant="text"
+              size="sm"
+              className="self-start"
+              onClick={() => setAllRecent(true)}
+            >
+              Show {recent.data.places.length - recentShown} more
+            </Button>
+          )}
         </div>
       )}
 
