@@ -14,7 +14,7 @@ Features and ideas to build; finished ones move to [todo-completed.md](todo-comp
 
 ## Next
 
-Planned for 1.1.0 (with the bugs marked 1.1 in [tech-debt.md](tech-debt.md)).
+1.1.0's items are all done (see [todo-completed.md](todo-completed.md)); nothing is planned yet for the next release.
 
 ## Soon
 

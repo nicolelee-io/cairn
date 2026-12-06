@@ -6,8 +6,6 @@ Format: **area**: problem. _Fix_: what to do. _Look at this when_: the trigger. 
 
 ## Bugs
 
-- **Keyboard won't reopen after inserting a photo** (1.1, phone; `components/editor/cm/livePreview.ts`, the photo widget): after inserting a photo, tapping below it opened the keyboard, the keyboard pushed the caret off screen, the photo got focus (selected) again and the keyboard closed, so writing couldn't continue. Needs a reproduction on a real phone (the headless browser has no on-screen keyboard). _Est: Opus, M._
-
 - **Flaky e2e under the full run: search (phone) and keyboard (desktop)** (`e2e/search.spec.ts:7`, `e2e/keyboard.spec.ts:7`): in one full `npm run e2e` (2026-11-04, 147 passed) "find an entry by a word and open it" on the phone didn't show the heading within 5s, and "a keyboard-only session" on desktop timed out waiting for its entry card at `/j/<id>`. Both passed on a rerun of just those two specs, so it looks like load, not the code (the prompts work touched the nav and bottom bar, which both specs use, so rule that out first if they fail again). _Fix_: find out what is slow on a cold journal list under two workers. _Look at this when_: either spec fails in a full run. Two full runs on 2026-11-05 (157 passed each) were clean after the drawer's stale `close` event was fixed, which may have been the cause (both specs go through the nav); not reproduced since (a full run on 2026-11-14 passed 214, 0 failed), so leave this until it fails again. Also once on 2026-11-05: "Ctrl+S saves and stays in the editor" (phone, `e2e/entry.spec.ts:49`) showed the reader without the last typed paragraph in a full run; `entry` passed 19 of 19 with `--repeat-each=2` right after.
 
 ## Server

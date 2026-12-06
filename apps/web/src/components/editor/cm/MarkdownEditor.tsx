@@ -5,6 +5,7 @@ import { EditorView, keymap, placeholder as placeholderText } from '@codemirror/
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react'
 import type { Edit } from '../../../lib/markdownEdit.ts'
 import { isAttachmentFile } from '../../../lib/upload.ts'
+import { followCaret } from './followCaret.ts'
 import { livePreview, photoHooks } from './livePreview.ts'
 import { slashCommands, slashOpen } from './slashCommands.ts'
 import type { InsertContext, InsertItem } from '../../../lib/insertItems.ts'
@@ -108,6 +109,7 @@ export function MarkdownEditor({
   autoFocus,
   caretAtEnd,
   bottomMargin = 0,
+  topMargin = 0,
   source = false,
   onOpenPhoto,
   onFiles,
@@ -123,6 +125,8 @@ export function MarkdownEditor({
   caretAtEnd?: boolean
   /** Px at the bottom of the screen that something else covers (the phone toolbar). */
   bottomMargin?: number
+  /** Space the sticky header (and, with a mouse, the toolbar) covers at the top of the screen. */
+  topMargin?: number
   /** Plain markdown, nothing styled or rendered in place. */
   source?: boolean
   onOpenPhoto: (id: string) => void
@@ -140,9 +144,25 @@ export function MarkdownEditor({
   const reported = useRef<string[]>([])
   // The extensions are built once; they reach the latest props through this.
   const live = useRef(new Compartment())
-  const props = useRef({ onChange, onFiles, onFocusChange, bottomMargin, onOpenPhoto, slash })
+  const props = useRef({
+    onChange,
+    onFiles,
+    onFocusChange,
+    bottomMargin,
+    topMargin,
+    onOpenPhoto,
+    slash,
+  })
   useEffect(() => {
-    props.current = { onChange, onFiles, onFocusChange, bottomMargin, onOpenPhoto, slash }
+    props.current = {
+      onChange,
+      onFiles,
+      onFocusChange,
+      bottomMargin,
+      topMargin,
+      onOpenPhoto,
+      slash,
+    }
   })
 
   useEffect(() => {
@@ -176,8 +196,12 @@ export function MarkdownEditor({
             autocorrect: 'on',
             autocapitalize: 'sentences',
           }),
-          // Keeps the caret clear of the toolbar that sits over the bottom of the screen.
-          EditorView.scrollMargins.of(() => ({ bottom: props.current.bottomMargin })),
+          // Keeps the caret clear of the header above and the toolbar over the bottom of the screen.
+          EditorView.scrollMargins.of(() => ({
+            top: props.current.topMargin,
+            bottom: props.current.bottomMargin,
+          })),
+          followCaret,
           EditorView.updateListener.of((u) => {
             if (u.docChanged && !u.transactions.some((t) => t.annotation(External))) {
               const doc = u.state.doc.toString()

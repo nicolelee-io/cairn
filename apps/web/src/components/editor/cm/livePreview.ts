@@ -68,8 +68,11 @@ function mediaFace(view: EditorView, scheme: Scheme, id: string, name: string): 
     img.src = photoUrl(id, 'display')
     img.alt = ''
     img.draggable = false
+    // A fixed height on touch, not a share of the screen: the phone keyboard shrinks the screen
+    // (dvh), so a dvh photo shrank as the keyboard opened and grew as it closed, moving the text under
+    // the finger and the caret away from the tap (which could land the next tap on the photo).
     img.className =
-      'mx-auto block max-h-[30dvh] max-w-full rounded-lg bg-surface-container object-contain medium:max-h-[50dvh]'
+      'mx-auto block max-h-40 max-w-full rounded-lg bg-surface-container object-contain medium:max-h-56 pointer-fine:max-h-[50dvh]'
     // A late-loading image changes the line's height; tell CodeMirror to re-measure.
     img.onload = () => view.requestMeasure()
     return img
@@ -127,7 +130,7 @@ class MediaWidget extends WidgetType {
     if (this.selected) {
       face.classList.add('ring-2', 'ring-primary')
       const bar = document.createElement('div')
-      // Under the picture, not over it: a photo shrunk by the keyboard can be narrower than the row.
+      // Under the picture, not over it: a short photo can be narrower than the row of buttons.
       bar.className = 'mt-2 flex gap-1'
       const add = (icon: IconName, label: string, run: () => void) => {
         const b = document.createElement('button')
@@ -168,18 +171,32 @@ function rangeOf(view: EditorView, dom: HTMLElement) {
   return { from: l.from, to: l.to }
 }
 
+/** How long after a photo button's tap the editor refuses focus (Android's can come late). */
+const NO_KEYBOARD_MS = 500
+
 /**
- * Runs a button's action, and if the editor wasn't focused before, makes sure it isn't afterwards:
- * rewriting the text under a finger can make Android focus the editor, which opens the keyboard
- * for what was only a tap on a photo's button.
+ * Runs a button's action, and if the editor wasn't focused before, keeps it that way: rewriting
+ * the text under a finger makes Android focus the editor, sometimes a few frames later, which
+ * opens the keyboard for what was only a tap on a photo's button. For a moment the editor asks
+ * for no keyboard (`inputmode="none"`, so there is no flash) and gives up any focus it gets.
  */
 function withoutKeyboard(view: EditorView, run: () => void) {
-  const had = view.hasFocus
-  run()
-  if (had) return
-  const release = () => view.hasFocus && view.contentDOM.blur()
-  release()
-  requestAnimationFrame(release)
+  if (view.hasFocus) return run()
+  const el = view.contentDOM
+  const mode = el.getAttribute('inputmode')
+  const release = () => el.blur()
+  el.setAttribute('inputmode', 'none')
+  el.addEventListener('focus', release)
+  try {
+    run()
+  } finally {
+    if (view.hasFocus) release()
+    window.setTimeout(() => {
+      el.removeEventListener('focus', release)
+      if (mode === null) el.removeAttribute('inputmode')
+      else el.setAttribute('inputmode', mode)
+    }, NO_KEYBOARD_MS)
+  }
 }
 
 function move(view: EditorView, dom: HTMLElement, dir: -1 | 1) {

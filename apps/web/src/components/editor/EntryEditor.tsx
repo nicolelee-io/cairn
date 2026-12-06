@@ -524,6 +524,8 @@ export function EntryEditor({
           caretAtEnd={source.kind === 'new' && !!source.prompt}
           // The phone toolbar covers the bottom of the screen.
           bottomMargin={wide ? 160 : 64}
+          // The sticky header (56px), plus the toolbar row under it with a mouse.
+          topMargin={wide ? 120 : 64}
           source={sourceMode}
           onOpenPhoto={setViewing}
           onFiles={photoUploads.add}
