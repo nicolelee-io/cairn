@@ -22,6 +22,7 @@ import { useEntryPopup, usePopupWidth } from '../lib/entryPopup.ts'
 import { useShortcuts } from '../lib/shortcuts.ts'
 import { useTip } from '../lib/useTip.tsx'
 import { monthGrid } from '../lib/calendar.ts'
+import { useWeekStart } from '../lib/useWeekStart.ts'
 import { cn } from '../lib/cn.ts'
 import { dayKey } from '../lib/format.ts'
 import { radioKeys } from '../lib/moveFocus.ts'
@@ -36,7 +37,6 @@ import {
 import { useServerDown } from '../lib/serverStatus.ts'
 import { Page } from './Page.tsx'
 
-const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 const RANGES: { value: InsightsRange; label: string }[] = [
   { value: 'week', label: 'Week' },
   { value: 'month', label: 'Month' },
@@ -263,7 +263,7 @@ function MoodCalendar({ today }: { today: string }) {
   const [keyOpen, setKeyOpen] = useState(false)
   const key = `${shown.year}-${pad(shown.month)}`
   const month = useInsightsMonth(key)
-  const { label, weeks } = monthGrid(shown.year, shown.month)
+  const { label, weeks, weekdays } = monthGrid(shown.year, shown.month, useWeekStart())
   const atCurrent = key >= today.slice(0, 7)
   const step = (by: number) => {
     const d = new Date(Date.UTC(shown.year, shown.month - 1 + by, 1))
@@ -345,7 +345,7 @@ function MoodCalendar({ today }: { today: string }) {
           </p>
         )}
         <div ref={monthRef} className="grid grid-cols-7 gap-y-1 text-center">
-          {WEEKDAYS.map((d, i) => (
+          {weekdays.map((d, i) => (
             <span key={i} aria-hidden="true" className="pb-2 text-sm text-on-surface-variant">
               {d}
             </span>

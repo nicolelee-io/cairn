@@ -12,6 +12,9 @@ a minor release can include a database migration, a major one needs you to act w
 - Weather falls back to the other source: with a Google key saved, when the chosen weather source
   fails or has nothing for an entry's time, Cairn asks the other one. With Google chosen, entries
   older than 24 hours now get weather from Open-Meteo.
+- Start of the week (Settings > Appearance): any day, Sunday by default, for every calendar (the Calendar
+  view, Insights and the date picker). It is an account setting, so all your devices agree.
+  Contains a database migration.
 
 ### Changed
 

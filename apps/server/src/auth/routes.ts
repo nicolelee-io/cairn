@@ -6,6 +6,7 @@ import {
   UpdateMeSchema,
   type Me,
   type UserRole,
+  type WeekStart,
 } from '@cairn/shared'
 import type { Db } from '../db/index.ts'
 import { JournalArchivedError, JournalNotFoundError } from '../repo/entries.ts'
@@ -140,6 +141,7 @@ export function authRoutes(
       ...(parsed.data.showBestStreak !== undefined && {
         showBestStreak: parsed.data.showBestStreak,
       }),
+      ...(parsed.data.weekStart !== undefined && { weekStart: parsed.data.weekStart }),
     })
     return c.json(toMe(db, findUserById(db, user.id) ?? user))
   })
@@ -200,6 +202,7 @@ export function toMe(
     showArchivedInMenu: boolean
     showStreak: boolean
     showBestStreak: boolean
+    weekStart: WeekStart
     avatarUpdatedAt: number | null
     role: UserRole
   },
@@ -215,6 +218,7 @@ export function toMe(
     showArchivedInMenu: u.showArchivedInMenu,
     showStreak: u.showStreak,
     showBestStreak: u.showBestStreak,
+    weekStart: u.weekStart,
     avatarUpdatedAt: u.avatarUpdatedAt,
     role: u.role,
     trashRetentionDays: trashRetentionDays(db),

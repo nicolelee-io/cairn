@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { monthGrid } from '../../lib/calendar.ts'
+import { useWeekStart } from '../../lib/useWeekStart.ts'
 import { cn } from '../../lib/cn.ts'
 import { moveFocus } from '../../lib/moveFocus.ts'
 import { Icon } from '../Icon.tsx'
 import { Button } from '../ui/button.tsx'
 
-const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 const MONTHS = Array.from({ length: 12 }, (_, i) =>
   new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' }).format(
     Date.UTC(2000, i, 1),
@@ -61,7 +61,7 @@ export function Calendar({
     focusDay.current = null
   }, [view])
 
-  const grid = monthGrid(view.y, view.m)
+  const grid = monthGrid(view.y, view.m, useWeekStart())
   const iso = (d: number) => `${view.y}-${pad(view.m)}-${pad(d)}`
   // Days: Left/Right a day, Up/Down a week, PageUp/PageDown a month (same day, or the month's last).
   const onDayKey = (e: KeyboardEvent<HTMLElement>) => {
@@ -154,7 +154,7 @@ export function Calendar({
             onKeyDown={onDayKey}
             className="grid h-full grid-cols-7 content-between gap-y-1 text-center"
           >
-            {WEEKDAYS.map((w, i) => (
+            {grid.weekdays.map((w, i) => (
               <span key={i} aria-hidden="true" className="py-1 text-xs text-on-surface-variant">
                 {w}
               </span>

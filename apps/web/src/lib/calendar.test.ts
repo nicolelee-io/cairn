@@ -25,4 +25,21 @@ describe('monthGrid', () => {
     // August 2026 starts on a Saturday with 31 days.
     expect(monthGrid(2026, 8).weeks).toHaveLength(6)
   })
+  it('starts weeks on Monday when asked, with the headings to match', () => {
+    // October 2026 starts on a Thursday: three blanks before it in a Monday-first week.
+    const { weeks, weekdays } = monthGrid(2026, 10, 'monday')
+    expect(weekdays).toEqual(['M', 'T', 'W', 'T', 'F', 'S', 'S'])
+    expect(weeks[0]).toEqual([null, null, null, 1, 2, 3, 4])
+    // February 2026 starts on a Sunday: the last column of the first Monday-first week.
+    expect(monthGrid(2026, 2, 'monday').weeks[0]).toEqual([null, null, null, null, null, null, 1])
+    expect(monthGrid(2026, 10).weekdays[0]).toBe('S')
+  })
+
+  it('starts on any day, here Saturday', () => {
+    // October 2026 starts on a Thursday: five blanks after Saturday.
+    const { weeks, weekdays } = monthGrid(2026, 10, 'saturday')
+    expect(weekdays).toEqual(['S', 'S', 'M', 'T', 'W', 'T', 'F'])
+    expect(weeks[0]).toEqual([null, null, null, null, null, 1, 2])
+    expect(weeks.flat().filter((d) => d !== null)).toHaveLength(31)
+  })
 })

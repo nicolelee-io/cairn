@@ -554,6 +554,19 @@ describe('profile settings', () => {
     const other = await client('a').then((a) => a('GET', '/api/auth/me'))
     expect((await json(other)).showStreak).toBe(true)
   })
+
+  it('keeps the start of the week per account, Sunday by default', async () => {
+    await addUser(db, 'weeks')
+    const c = await client('weeks')
+    expect((await json(await c('GET', '/api/auth/me'))).weekStart).toBe('sunday')
+    expect(
+      (await json(await c('PATCH', '/api/auth/me', { weekStart: 'saturday' }))).weekStart,
+    ).toBe('saturday')
+    expect((await json(await c('GET', '/api/auth/me'))).weekStart).toBe('saturday')
+    expect((await c('PATCH', '/api/auth/me', { weekStart: 'someday' })).status).toBe(400)
+    const other = await client('a').then((a) => a('GET', '/api/auth/me'))
+    expect((await json(other)).weekStart).toBe('sunday')
+  })
 })
 
 describe('default journal and counts', () => {

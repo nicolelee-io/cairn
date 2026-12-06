@@ -1,0 +1,1 @@
+ALTER TABLE `user` ADD `week_start` text DEFAULT 'sunday' NOT NULL;

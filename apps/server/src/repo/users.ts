@@ -1,5 +1,5 @@
 import { and, asc, count, eq, isNull } from 'drizzle-orm'
-import { uuidv7, type UserRole } from '@cairn/shared'
+import { uuidv7, type UserRole, type WeekStart } from '@cairn/shared'
 import type { Db } from '../db/index.ts'
 import { users } from '../db/schema.ts'
 
@@ -21,6 +21,7 @@ export function updatePreferences(
     showArchivedInMenu?: boolean
     showStreak?: boolean
     showBestStreak?: boolean
+    weekStart?: WeekStart
   },
 ) {
   if (Object.keys(prefs).length) db.update(users).set(prefs).where(eq(users.id, id)).run()

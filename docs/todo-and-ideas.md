@@ -18,8 +18,6 @@ Planned for 1.1.0 (with the bugs marked 1.1 in [tech-debt.md](tech-debt.md)).
 
 - Polish: time picker as wheels. Keep the hour, minute and AM/PM columns, but make them wheels: a fixed highlight band in the middle, the column snaps (CSS scroll-snap) and whatever sits in the band is the value, so there is no separate tap to pick. Tapping a value scrolls it into the band. Hours and minutes stop at their ends (no wrap-around, decided 2026-12-06; iOS loops them, could come later). Keep the keyboard handling in `editor/TimeField.tsx` (Up/Down within a column, Left/Right between them). _Est: Sonnet, M._
 
-- Start of the week as an account setting (Sunday or Monday; default from the browser's locale where `Intl.Locale` week info is available, else Sunday). It changes how data is shown, so it is per account, the same on every device. `lib/calendar.ts` assumes Sunday today; its users are the editor's date picker, the Calendar view and the Insights mood calendar. _Est: Sonnet, S to M._
-
 - Context menus on tags: rename, merge, delete on Manage tags rows. The menu component and `useMenuTrigger` already exist (`lib/contextMenu.ts`). _Est: Sonnet, S (the dialogs exist)._
 
 ## Soon
@@ -27,7 +25,6 @@ Planned for 1.1.0 (with the bugs marked 1.1 in [tech-debt.md](tech-debt.md)).
 - Frontend-only demo, after 1.0: a demo build mode in `apps/web` (`vite build --mode demo`, so no mock code lands in the real bundle) with the API mocked by MSW (Mock Service Worker; it intercepts at the service worker, so it also catches `<img>`/`<video>` loads of `/api/photos/...` and XHR uploads; the demo registers MSW's worker instead of `sw.js`). Seed data from a script that runs the real importer on `fixtures/sample-dayone-export.zip` and records the API's responses as JSON. Handler state in memory (or IndexedDB) so writes last for the visit, a "Demo: changes aren't saved" banner, server-only pages say "Not in the demo", sign-in skipped. A unit test parses every mocked response with the Zod schemas in `packages/shared` so the mocks can't drift from the API; `lib/localRead.ts` already answers the main reads in the server's shapes and may be reusable. Deployed as its own Cloudflare Pages project at the root of a one-level subdomain (the app assumes `/` for `/api`, the router, the manifest and the worker scope). _Est: Sonnet/Opus, L._
 
 - Notifications, custom reminders first: Web Push sent by the server on a schedule and shown by `sw.js`. This works with the app closed on Android and desktop, and on iOS 16.4+ only when installed to the Home Screen. Each user sets up their own reminders: a time, chosen weekdays, their own text, an optional journal the tap opens a new entry in, "skip if already written today" and a "Snooze 1 hour" action. They fire in the account timezone; following the device's zone comes later. Then monthly schedules, On this day, streak at risk and writing prompts. Plan, data model and open questions in [notifications-proposal.md](design/notifications-proposal.md). _Est: Opus, M for the push plumbing (VAPID keys, subscriptions, service worker, Settings page); Sonnet, M to L for custom reminders and the scheduler; Sonnet, S for each later extra (device time zone included). About L in total, plus a hand check on real phones._
-
 
 ## Later
 

@@ -10,6 +10,19 @@ export const USER_ROLES = ['user', 'admin'] as const
 export const UserRoleSchema = z.enum(USER_ROLES)
 export type UserRole = z.infer<typeof UserRoleSchema>
 
+/** In `Date.getDay()` order, so a day's index is its JavaScript day number. */
+export const WEEK_STARTS = [
+  'sunday',
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+] as const
+export const WeekStartSchema = z.enum(WEEK_STARTS)
+export type WeekStart = z.infer<typeof WeekStartSchema>
+
 export const MeSchema = z.object({
   id: z.string(),
   username: z.string(),
@@ -26,6 +39,8 @@ export const MeSchema = z.object({
   /** The writing streak stat in Insights and Details, and the best streak beside it (shown only while the streak is). Default for a copy cached before they existed. */
   showStreak: z.boolean().default(true),
   showBestStreak: z.boolean().default(true),
+  /** The first column of every calendar (the editor's date picker, Calendar view, Insights). Default for a copy cached before it existed. */
+  weekStart: WeekStartSchema.default('sunday'),
   /** When the avatar picture was last set (epoch ms), or null for none; versions its URL. */
   avatarUpdatedAt: z.number().int().nullable(),
   /** Admins see the Server settings and Manage users. Defaults for a copy cached before roles. */
@@ -65,6 +80,7 @@ export const UpdateMeSchema = z.object({
   showArchivedInMenu: z.boolean().optional(),
   showStreak: z.boolean().optional(),
   showBestStreak: z.boolean().optional(),
+  weekStart: WeekStartSchema.optional(),
 })
 export type UpdateMe = z.infer<typeof UpdateMeSchema>
 

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useParams } from 'react-router'
+import { WEEK_STARTS, type WeekStart } from '@cairn/shared'
 import { useLogout, useMe, useUpdateMe } from '../../auth/useAuth.ts'
 import { Icon, type IconName } from '../../components/Icon.tsx'
 import { NeedsConnection, OfflineBanner } from '../../components/NeedsConnection.tsx'
@@ -8,6 +9,7 @@ import { useMediaQuery } from '../../lib/useMediaQuery.ts'
 import { ListRow } from '../../components/ListRow.tsx'
 import { Markdown } from '../../components/Markdown.tsx'
 import { ConfirmDialog } from '../../components/ui/dialog.tsx'
+import { Select } from '../../components/ui/select.tsx'
 import { setBottomBar, useBottomBar } from '../../lib/bottomBar.ts'
 import { setWordCount, useWordCount } from '../../lib/wordCount.ts'
 import { useServerDown } from '../../lib/serverStatus.ts'
@@ -198,6 +200,19 @@ function AppearanceSettings() {
         checked={wordCount}
         onChange={setWordCount}
       />
+      <div className="flex flex-wrap items-center gap-4 rounded-lg bg-surface-container-low p-4">
+        <SettingText
+          title="Start of the week"
+          description="The first day in the calendars: Calendar view, Insights and the date picker."
+          scope="account"
+        />
+        <Select
+          label="Start of the week"
+          value={me?.weekStart ?? 'sunday'}
+          options={WEEK_STARTS.map((d) => ({ value: d, label: d[0]!.toUpperCase() + d.slice(1) }))}
+          onChange={(v) => updateMe.mutate({ weekStart: v as WeekStart })}
+        />
+      </div>
       <SwitchSetting
         title="Show archived journals in the menu"
         description="You can still find them in Manage journals."

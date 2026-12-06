@@ -421,6 +421,7 @@ const ME_FIELDS = [
   'showArchivedInMenu',
   'showStreak',
   'showBestStreak',
+  'weekStart',
   'defaultTimezone',
   'defaultJournalId',
 ] as const

@@ -4,6 +4,7 @@ import {
   USER_ROLES,
   WEATHER_CONDITIONS,
   WEATHER_SOURCES,
+  WEEK_STARTS,
   type MoodKey,
 } from '@cairn/shared'
 import {
@@ -46,6 +47,8 @@ export const users = sqliteTable('user', {
   // only shows while the first is on).
   showStreak: integer('show_streak', { mode: 'boolean' }).notNull().default(true),
   showBestStreak: integer('show_best_streak', { mode: 'boolean' }).notNull().default(true),
+  // The first day of the week in every calendar the web app draws (display only).
+  weekStart: text('week_start', { enum: WEEK_STARTS }).notNull().default('sunday'),
   // When the avatar picture (photos/<user_id>/avatar.webp) was set; null = none. Versions its URL.
   avatarUpdatedAt: integer('avatar_updated_at'),
   // Admins manage the server-wide settings and other users' accounts, never their journals.

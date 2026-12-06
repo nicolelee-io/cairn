@@ -6,6 +6,7 @@ import { savedScroll } from '../lib/browseView.ts'
 import { moveDay } from '../lib/cardFocus.ts'
 import { useShortcuts } from '../lib/shortcuts.ts'
 import { monthGrid } from '../lib/calendar.ts'
+import { useWeekStart } from '../lib/useWeekStart.ts'
 import { journalWash } from '../lib/journalColors.ts'
 import { cn } from '../lib/cn.ts'
 import { dayKey, timeLabel } from '../lib/format.ts'
@@ -177,7 +178,7 @@ function MonthBlock({
   // An entry already open beside the calendar is replaced, not stacked (lib/navigation.ts).
   const { entryId: openId } = useBrowseParams()
   const [year, mon] = month.split('-').map(Number) as [number, number]
-  const { label, weeks } = monthGrid(year, mon)
+  const { label, weeks } = monthGrid(year, mon, useWeekStart())
   const [near, setNear] = useState(false)
   const box = useRef<HTMLElement | null>(null)
   useLayoutEffect(() => {
