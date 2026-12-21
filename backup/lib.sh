@@ -53,14 +53,14 @@ tail_msg() {
   printf '%s' "${msg:0:300}"
 }
 
+valid_time() { [[ $1 =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]]; }
+
 require_config() {
   [ -n "${RESTIC_REPOSITORY:-}" ] || die "RESTIC_REPOSITORY is not set (see docs/backup.md)"
   [ -n "${RESTIC_PASSWORD:-}${RESTIC_PASSWORD_FILE:-}${RESTIC_PASSWORD_COMMAND:-}" ] ||
     die "set RESTIC_PASSWORD, RESTIC_PASSWORD_FILE or RESTIC_PASSWORD_COMMAND"
-  case "${BACKUP_TIME:-03:00}" in
-    [01][0-9]:[0-5][0-9] | 2[0-3]:[0-5][0-9]) ;;
-    *) die "BACKUP_TIME must be HH:MM (24-hour), got '${BACKUP_TIME}'" ;;
-  esac
+  valid_time "${BACKUP_TIME:-03:00}" ||
+    die "BACKUP_TIME must be HH:MM (24-hour), got '${BACKUP_TIME}'"
 }
 
 # The repository can be read with the password we have (so: it exists, the network and the

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# A stand-in for date that reads the time from $FAKE_CLOCK (epoch seconds, moved on by ./sleep).
+# Handles the forms the scheduler and log use; anything else goes to the real date.
+real=/bin/date
+now=$(cat "$FAKE_CLOCK")
+case "$*" in
+  +%s) echo "$now" ;;
+  "-u +%FT%TZ") exec "$real" -u -d "@$now" +%FT%TZ ;;
+  "-d today "* | "-d tomorrow "* | "-d yesterday "*)
+    read -r word time <<<"$2"
+    case "$word" in today) days=0 ;; tomorrow) days=1 ;; yesterday) days=-1 ;; esac
+    exec "$real" -d "$("$real" -d "@$now" +%F) $days day $time" "$3"
+    ;;
+  *) exec "$real" "$@" ;;
+esac

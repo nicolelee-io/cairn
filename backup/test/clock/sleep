@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# A stand-in for sleep on a slow clock: returns at once, moving $FAKE_CLOCK on by 10% more than
+# asked. At $FAKE_CLOCK_END it says so ($FAKE_CLOCK.done) and really waits, to be stopped.
+now=$(cat "$FAKE_CLOCK")
+if [ "$now" -ge "$FAKE_CLOCK_END" ]; then
+  touch "$FAKE_CLOCK.done"
+  exec /bin/sleep 60
+fi
+echo $((now + ($1 * 11 + 9) / 10)) >"$FAKE_CLOCK"

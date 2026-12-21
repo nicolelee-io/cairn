@@ -53,6 +53,8 @@ docker compose --profile backup up -d                    # then daily at BACKUP_
 
 On a deployment that pulls the images, add the `backup` service from this repo's `docker-compose.yml` to it: the image is `ghcr.io/nicolelee-io/cairn-backup:1` (same tags as the app, see [deployment.md](deployment.md#quick-start)), built by CI next to the app. It must mount the **same named volume** as the app (`cairn_data:/data`), not a bind mount. SQLite's backup reads the live database through the volume, and the two containers have to share its shared-memory file properly.
 
+If the container was stopped at `BACKUP_TIME`, it makes up the missed backup as soon as it starts again.
+
 After the first backup, Settings > Backups shows "Last backup … ago". If it still says nothing has reported, look at `docker logs cairn-backup`.
 
 ### 4. Do a test restore

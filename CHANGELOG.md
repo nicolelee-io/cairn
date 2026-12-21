@@ -7,6 +7,12 @@ a minor release can include a database migration, a major one needs you to act w
 
 ## [Unreleased]
 
+### Fixed
+
+- The backup container keeps to `BACKUP_TIME` even where the container's clock runs slow (seen under
+  WSL2, where nightly backups drifted hours late), and a backup missed because the container was
+  stopped or restarted now runs when it starts again.
+
 ## [1.1.0] - 2026-12-06
 
 This release contains a database migration, which runs by itself on startup after taking a

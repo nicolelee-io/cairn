@@ -23,35 +23,57 @@ cairn-backup <command>
 USAGE
 }
 
-# Seconds until the next HH:MM in the container's time zone (TZ).
-seconds_until() {
-  local now target
-  now=$(date +%s)
-  target=$(date -d "today $1" +%s)
-  [ "$target" -gt "$now" ] || target=$(date -d "tomorrow $1" +%s)
-  echo $((target - now))
+# The next (or the latest) time it was HH:MM in the container's time zone (TZ), in epoch seconds.
+next_slot() {
+  local slot
+  slot=$(date -d "today $1" +%s)
+  [ "$slot" -gt "$(date +%s)" ] || slot=$(date -d "tomorrow $1" +%s)
+  echo "$slot"
+}
+last_slot() {
+  local slot
+  slot=$(date -d "today $1" +%s)
+  [ "$slot" -le "$(date +%s)" ] || slot=$(date -d "yesterday $1" +%s)
+  echo "$slot"
+}
+
+# True if there has been a backup, but none since the latest HH:MM: the container was stopped or
+# restarted over it. Never true before the first backup, which is started by hand (docs/backup.md).
+missed_backup() {
+  local at
+  at=$(sed -n 's/^{"at":\([0-9]*\)[0-9]\{3\},.*/\1/p' "$STATUS_DIR/lastSuccess.json" 2>/dev/null) || true
+  [ -n "$at" ] && [ "$at" -lt "$(last_slot "$1")" ]
 }
 
 # Sleeps and runs in the background and waits, so SIGTERM from `docker stop` is handled at once.
 scheduler() {
-  local time=${BACKUP_TIME:-03:00} child=''
+  local time=${BACKUP_TIME:-03:00} child='' target left
   trap '[ -z "$child" ] || kill "$child" 2>/dev/null; exit 0' TERM INT
-  log "cairn-backup: backing up daily at $time ${TZ:-UTC}"
-  preflight
-  if [ "${BACKUP_ON_START:-false}" = true ]; then
-    run_backup || true
-  fi
-  while true; do
-    local secs
-    secs=$(seconds_until "$time")
-    log "next backup in ${secs}s"
-    sleep "$secs" &
-    child=$!
-    wait "$child" || true
-    run_backup || true &
+  in_background() {
+    "$@" &
     child=$!
     wait "$child" || true
     child=''
+  }
+  log "cairn-backup: backing up daily at $time ${TZ:-UTC}"
+  preflight
+  # Every run reports a bad BACKUP_TIME (require_config); this only keeps the loop at one a day.
+  valid_time "$time" || time=03:00
+  if [ "${BACKUP_ON_START:-false}" = true ]; then
+    in_background run_backup
+  elif missed_backup "$time"; then
+    log "the last scheduled backup was missed; running it now"
+    in_background run_backup
+  fi
+  while true; do
+    target=$(next_slot "$time")
+    log "next backup at $(date -d "@$target" '+%F %H:%M %Z')"
+    # Short sleeps against the wall clock, never one long one: a sleep follows the kernel's
+    # monotonic clock, which can run slow or pause in a VM (seen 10% slow under WSL2).
+    while left=$((target - $(date +%s))) && [ "$left" -gt 0 ]; do
+      in_background sleep "$((left < 60 ? left : 60))"
+    done
+    in_background run_backup
   done
 }
 

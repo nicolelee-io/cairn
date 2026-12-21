@@ -186,12 +186,63 @@ id=$(ls "$RESTIC_REPOSITORY/snaps" | head -1)
 check "restores a given snapshot id" quiet "$CLI" restore "$W/byid" "$id"
 
 echo "schedule"
+# Runs the scheduler on a made-up clock (test/clock) from $1 to $2 (UTC), where every sleep takes
+# 10% longer than asked, then stops it as `docker stop` would. Its log is in $W/out.log.
+run_schedule() {
+  export FAKE_CLOCK="$W/clock"
+  FAKE_CLOCK_END=$(date -u -d "$2" +%s)
+  export FAKE_CLOCK_END
+  date -u -d "$1" +%s >"$FAKE_CLOCK"
+  rm -f "$FAKE_CLOCK.done"
+  TZ=UTC PATH="$HERE/clock:$PATH" "$CLI" run >"$W/out.log" 2>&1 &
+  local pid=$! i
+  for ((i = 0; i < 600; i++)); do
+    [ ! -e "$FAKE_CLOCK.done" ] || break
+    sleep 0.1
+  done
+  kill "$pid"
+  wait "$pid"
+  STOPPED=$?
+  [ -e "$FAKE_CLOCK.done" ] || echo "the clock never got to $2" >>"$W/out.log"
+}
+backed_up_at() { mkdir -p "$DATA_DIR/backups/status.d" && printf '{"at":%s000,"snapshotId":"abcd1234","bytesAdded":1}\n' "$(date -u -d "$1" +%s)" >"$DATA_DIR/backups/status.d/lastSuccess.json"; }
+runs() { grep -c 'snapshotting the database' "$W/out.log"; }
+MISSED='scheduled backup was missed'
+
 fresh
-source "$HERE/../lib.sh"
-secs=$(bash -c "source '$HERE/../lib.sh'; $(sed -n '/^seconds_until()/,/^}/p' "$CLI"); seconds_until 03:00")
-check "next run is within a day" bash -c "[ $secs -ge 1 ] && [ $secs -le 86400 ]"
-secs=$(bash -c "$(sed -n '/^seconds_until()/,/^}/p' "$CLI"); seconds_until $(date -d '+2 minutes' +%H:%M)")
-check "a time two minutes ahead is a couple of minutes away" bash -c "[ $secs -ge 1 ] && [ $secs -le 180 ]"
+quiet "$CLI" init
+backed_up_at '2026-01-10 03:01'
+run_schedule '2026-01-10 12:00' '2026-01-11 12:00'
+check "runs once a day" test "$(runs)" = 1
+check "within two minutes of its time, though sleeps run long" has '^2026-01-11T03:0[01]:.*snapshotting' "$W/out.log"
+check "then waits for the next day" has 'next backup at 2026-01-12 03:00 UTC' "$W/out.log"
+check "stops cleanly when told to" test "$STOPPED" = 0
+
+fresh
+quiet "$CLI" init
+backed_up_at '2026-01-10 03:01'
+run_schedule '2026-01-11 04:32' '2026-01-11 05:00'
+check "a run missed while stopped is made up at startup" has "$MISSED" "$W/out.log"
+check "once" test "$(runs)" = 1
+
+fresh
+quiet "$CLI" init
+backed_up_at '2026-01-10 03:01'
+run_schedule '2026-01-11 02:00' '2026-01-11 02:30'
+check "a restart before today's time doesn't run one early" test "$(runs)" = 0
+
+fresh
+quiet "$CLI" init
+run_schedule '2026-01-11 04:32' '2026-01-11 05:00'
+check "nothing runs at startup before the first backup" test "$(runs)" = 0
+
+fresh
+quiet "$CLI" init
+backed_up_at '2026-01-10 03:01'
+export BACKUP_TIME=25:99
+run_schedule '2026-01-10 12:00' '2026-01-11 12:00'
+check "a bad BACKUP_TIME fails once a day, not in a tight loop" test "$(grep -c 'backup FAILED' "$W/out.log")" = 1
+unset BACKUP_TIME
 
 echo
 echo "$PASS passed, $FAIL failed"
