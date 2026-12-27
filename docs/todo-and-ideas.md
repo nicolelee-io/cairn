@@ -14,7 +14,15 @@ Features and ideas to build; finished ones move to [todo-completed.md](todo-comp
 
 ## Next
 
-1.1.0's items are all done (see [todo-completed.md](todo-completed.md)); nothing is planned yet for the next release.
+Planned for 1.2.0, in this order.
+
+- Investigate the flaky Ctrl+S e2e test: after the first save of a new entry the caret may jump to the start and later typing be lost, possibly a real race in the editor. Details in [tech-debt.md](tech-debt.md) (Bugs, the flaky e2e entry). _Est: Opus, S to M._
+
+- Photo uploads that sit at 100%: a photo upload once reached 100% and then hung for about 30 seconds. The bar only counts bytes sent, so after that it says nothing while the request finishes its trip and the server makes the derivatives. The cause is unknown: the pipeline took under 1 s on the dev machine for synthetic 12 and 50 MP JPEGs (2026-12-27), so either the server was short of CPU or memory, or the time went on the network or tunnel after the browser had handed the bytes over. Show "Processing" instead of 100% (`editor/PhotoStrip.tsx`, `useUploads.ts`) and log how long receiving and processing each take when an upload is slow (`routes/photos.ts`), so the next one explains itself. Resizing on the device waits for what this shows (see Later). _Est: Sonnet, S._
+
+- Option to hide a journal from All Entries: a per-journal setting that leaves its entries out of the combined list while the journal stays in the nav and stays writable (archiving already hides one, but makes it read-only). Decided 2026-12-27: it covers All Entries with its calendar, map and photo views, and On this day; search and the Insights stats still include the journal, so its entries can be found and the streak does not break. Needs a journal column (a migration), the journal edit dialog, the server queries that skip archived journals today, and the same rule offline (`lib/localRead.ts`). _Est: Sonnet, M (small in each place, but many places)._
+
+- Per-journal auto-add location (Day One has it): a journal setting that overrides the account's "Add location and weather to new entries" for new entries in that journal (on, off, or follow the account). Build with the hide option above: same table and dialog, so one migration can cover both. _Est: Sonnet, S to M (a journal column, the journal edit dialog, and the new-entry check)._
 
 ## Soon
 
@@ -32,9 +40,9 @@ Features and ideas to build; finished ones move to [todo-completed.md](todo-comp
 
 - Prompts: carry the prompt's context into the new entry. (1) Tag by category: a category gets an optional tag, and an entry started from a prompt in that category gets the tag automatically; needs a column on `prompt_category`, a field in the category dialog, and the handoff (`/new?prompt=`, `source.prompt` in `useEntryDraft`) carrying the tag into the draft's `tags`. (2) A "Daily Prompt" tag on entries written from the daily prompts, possibly behind an account setting (Settings > App) so it can be turned off; prompts are not stored on the entry, so the handoff has to say the prompt came from the daily cards (not the category picker or a list). (3) Open a category's entries in a specific journal instead of the default (`NewEntryPage` picks the target journal); the journal is per user, so this needs a user-level choice rather than a server-wide column on the admin's category; settle where it lives first (a per-user mapping of category to journal is the likely answer). _Est: Sonnet, M for (1); S for (2); M for (3). (1) and (2) share the handoff change._
 
-- Per-journal auto-add location (Day One has it): a journal setting that overrides the account's "Add location and weather to new entries" for new entries in that journal (on, off, or follow the account). _Est: Sonnet, S to M (a journal column, the journal edit dialog, and the new-entry check)._
-
 - Setting to format the first line as a header automatically. _Est: Sonnet, S to M (a setting plus a CodeMirror or render-time rule; decide whether it changes stored text)._
+
+- Resize photos on the device before the upload: less to send and less server work. Waits on the timing log from "Photo uploads that sit at 100%" (in Next), which should show whether processing on the server is the slow part at all. It can't apply when photo quality is `original`, a canvas resize drops the EXIF date and GPS (they would have to be read first and sent along), and the server must still check the file. _Est: Opus, M._
 
 - Photos: drag-to-reorder in the editor (move up/down buttons today). _Est: Sonnet, M (reorder rewrites the text references)._
 
