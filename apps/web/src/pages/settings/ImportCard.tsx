@@ -11,6 +11,7 @@ import { useMe } from '../../auth/useAuth.ts'
 import { Icon } from '../../components/Icon.tsx'
 import { LoadingState } from '../../components/Spinner.tsx'
 import { NeedsConnection } from '../../components/NeedsConnection.tsx'
+import { ProgressBar } from '../../components/ProgressBar.tsx'
 import { Button } from '../../components/ui/button.tsx'
 import { Switch } from '../../components/ui/switch.tsx'
 import { api } from '../../lib/api.ts'
@@ -120,7 +121,7 @@ function Upload() {
           <span>
             {progress < 1 ? `Uploading… ${Math.round(progress * 100)}%` : 'Reading the export…'}
           </span>
-          <progress value={progress} className="h-1 w-full accent-primary" />
+          <ProgressBar value={progress < 1 ? progress : undefined} className="w-full" />
         </div>
       ) : (
         <Button className="self-start" onClick={() => input.current?.click()}>
@@ -248,10 +249,7 @@ function Running({ job }: { job: ImportJob }) {
         <span>
           {job.done} of {plural(job.total, 'entry', 'entries')}
         </span>
-        <progress
-          value={job.total ? job.done / job.total : 0}
-          className="h-1 w-full accent-primary"
-        />
+        <ProgressBar value={job.total ? job.done / job.total : 0} className="w-full" />
       </div>
       <p className="text-sm text-on-surface-variant">
         You can leave this page; the import carries on on the server.

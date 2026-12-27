@@ -1,4 +1,5 @@
 import { Icon } from '../Icon.tsx'
+import { ProgressBar } from '../ProgressBar.tsx'
 import { Button } from '../ui/button.tsx'
 import type { Attachment } from '@cairn/shared'
 import type { Upload } from '../../lib/useUploads.ts'
@@ -146,7 +147,10 @@ export function PhotoStrip({
             {u.error ? (
               <span className="text-error"> · {u.error}</span>
             ) : (
-              <span className="text-on-surface-variant"> · {Math.round(u.progress * 100)}%</span>
+              <span className="text-on-surface-variant">
+                {' · '}
+                {u.progress < 1 ? `${Math.floor(u.progress * 100)}%` : 'Processing…'}
+              </span>
             )}
           </span>
           {u.error ? (
@@ -154,7 +158,7 @@ export function PhotoStrip({
               Dismiss
             </Button>
           ) : (
-            <progress value={u.progress} className="h-1 w-24 accent-primary" />
+            <ProgressBar value={u.progress < 1 ? u.progress : undefined} className="w-24" />
           )}
         </div>
       ))}

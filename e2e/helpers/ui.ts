@@ -7,6 +7,9 @@ export const fab = (page: Page) => page.locator('a[aria-label="New entry"]:not(n
 /** The full nav: the sidebar on desktop, the drawer (opened here) on a phone. */
 export async function openNav(page: Page) {
   const menu = page.getByRole('button', { name: 'Open menu' })
+  const sidebar = page.getByRole('navigation', { name: 'Main' })
+  // `isVisible` doesn't wait, and before the page is drawn a phone looks like it has no menu button.
+  await expect(menu.or(sidebar).first()).toBeVisible()
   if (await menu.isVisible()) {
     await menu.click()
     const drawer = page.getByRole('dialog', { name: 'Menu' })
@@ -14,7 +17,7 @@ export async function openNav(page: Page) {
     await expect(drawer).toBeVisible()
     return drawer
   }
-  return page.getByRole('navigation', { name: 'Main' })
+  return sidebar
 }
 
 /**

@@ -53,7 +53,7 @@ Breakpoints (`index.css`): `medium` 600px, `expanded` 840px (two panes, `TWO_PAN
 
 Use these instead of copying markup:
 
-- Layout and rows: `Page`, `ListRow` (lead, title, muted lines, trailing controls; a button, a link or plain text), `SectionHeader` (an icon in a tonal circle and a title), `EmptyState` (the cairn over a message).
+- Layout and rows: `Page`, `ListRow` (lead, title, muted lines, trailing controls; a button, a link or plain text), `SectionHeader` (an icon in a tonal circle and a title), `EmptyState` (the cairn over a message), `ProgressBar` (0..1, or no value for a pulsing bar; never a bare `<progress>`).
 - Entries: `EntryCard`, `MetaChip` and `EntryWhen` (the round chips under an entry, reader and editor), `EntryPaneHeader` and `FlagToggle` (the sticky entry bar; Pin and Star), `JournalBadge`, `JournalDot`, `JournalChip`, `MoodGrid`, `MoodBadge`, `entryLabel` (`packages/shared`: what to call an entry in a menu, toast or label).
 - Forms and settings: `Textarea`, `PasswordInput` (every password field), `SwitchSetting`, `ChoiceSetting`, `ChoiceButtons`, `SettingText`, `ScopeNote`, `FilterChips`, `ConfirmDialog`, `DialogActions`, `TemplateDialog`, `PromptDialog`.
 - Prompts: `CategoryChip`, `PromptRow`, `PromptCards`, `PromptBrowser`.

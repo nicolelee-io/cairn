@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../app.ts'
 import { eq } from 'drizzle-orm'
 import { entries } from '../db/schema.ts'
@@ -128,6 +128,29 @@ describe('POST /api/photos', () => {
       body: new FormData(),
     })
     expect(none.status).toBe(400)
+  })
+
+  it('logs a slow upload with its size and times but not its name, and stays quiet otherwise', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const bytes = await png('#224466')
+    try {
+      expect((await upload(a, bytes, 'quick.png')).status).toBe(201)
+      expect(log).not.toHaveBeenCalled()
+
+      let clock = 0
+      const now = vi.spyOn(performance, 'now').mockImplementation(() => (clock += 6000))
+      try {
+        expect((await upload(a, bytes, 'beach-with-sam.png')).status).toBe(201)
+      } finally {
+        now.mockRestore()
+      }
+      expect(log).toHaveBeenCalledTimes(1)
+      expect(log.mock.calls[0]![0]).toMatch(
+        /^slow photo upload: \d+\.\d MB, received in \d+\.0s, processed in \d+\.0s$/,
+      )
+    } finally {
+      log.mockRestore()
+    }
   })
 
   it('requires a session', async () => {

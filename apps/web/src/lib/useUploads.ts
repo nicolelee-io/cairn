@@ -7,7 +7,7 @@ export type Uploaded = { photo: Photo } | { attachment: Attachment }
 export interface Upload {
   key: number
   name: string
-  /** 0..1 */
+  /** 0..1 of the bytes sent; at 1 the server still has to receive and process the file. */
   progress: number
   error: string | null
 }

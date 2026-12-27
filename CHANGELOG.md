@@ -7,8 +7,15 @@ a minor release can include a database migration, a major one needs you to act w
 
 ## [Unreleased]
 
+### Changed
+
+- A photo or file being uploaded says "Processing…" once everything is sent, instead of sitting at
+  100% while the server finishes. A photo upload that takes 5 seconds or more leaves a line in the
+  server log with its size and how long receiving and processing took.
+
 ### Fixed
 
+- The upload and import progress bars use the app's colours instead of the browser's.
 - Saving a new entry with Ctrl+S (Cmd+S) for the first time no longer moves the caret to the top of
   the text, and no longer drops what you type while the save is on its way. Undo now reaches back
   past that save too.

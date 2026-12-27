@@ -16,8 +16,6 @@ Features and ideas to build; finished ones move to [todo-completed.md](todo-comp
 
 Planned for 1.2.0, in this order.
 
-- Photo uploads that sit at 100%: a photo upload once reached 100% and then hung for about 30 seconds. The bar only counts bytes sent, so after that it says nothing while the request finishes its trip and the server makes the derivatives. The cause is unknown: the pipeline took under 1 s on the dev machine for synthetic 12 and 50 MP JPEGs (2026-12-27), so either the server was short of CPU or memory, or the time went on the network or tunnel after the browser had handed the bytes over. Show "Processing" instead of 100% (`editor/PhotoStrip.tsx`, `useUploads.ts`) and log how long receiving and processing each take when an upload is slow (`routes/photos.ts`), so the next one explains itself. Resizing on the device waits for what this shows (see Later). _Est: Sonnet, S._
-
 - Option to hide a journal from All Entries: a per-journal setting that leaves its entries out of the combined list while the journal stays in the nav and stays writable (archiving already hides one, but makes it read-only). Decided 2026-12-27: it covers All Entries with its calendar, map and photo views, and On this day; search and the Insights stats still include the journal, so its entries can be found and the streak does not break. Needs a journal column (a migration), the journal edit dialog, the server queries that skip archived journals today, and the same rule offline (`lib/localRead.ts`). Fix with it (tech-debt.md): the repeated `toJournal` in `routes/sync.ts`, and `JournalDialog.tsx`'s hand-made textarea and `autoFocus`. _Est: Sonnet, M (small in each place, but many places)._
 
 - Per-journal auto-add location (Day One has it): a journal setting that overrides the account's "Add location and weather to new entries" for new entries in that journal (on, off, or follow the account). Build with the hide option above: same table and dialog, so one migration can cover both. _Est: Sonnet, S to M (a journal column, the journal edit dialog, and the new-entry check)._
@@ -40,7 +38,7 @@ Planned for 1.2.0, in this order.
 
 - Setting to format the first line as a header automatically. _Est: Sonnet, S to M (a setting plus a CodeMirror or render-time rule; decide whether it changes stored text)._
 
-- Resize photos on the device before the upload: less to send and less server work. Waits on the timing log from "Photo uploads that sit at 100%" (in Next), which should show whether processing on the server is the slow part at all. It can't apply when photo quality is `original`, a canvas resize drops the EXIF date and GPS (they would have to be read first and sent along), and the server must still check the file. _Est: Opus, M._
+- Resize photos on the device before the upload: less to send and less server work. Waits on the server log's "slow photo upload" line (`photos/uploadTiming.ts`, 2026-12-27), which should show whether processing on the server is the slow part at all: an upload once hung for about 30 seconds after 100%, cause unknown. If that happens again and no line was logged, the time went on the network or a tunnel, not on the server. It can't apply when photo quality is `original`, a canvas resize drops the EXIF date and GPS (they would have to be read first and sent along), and the server must still check the file. _Est: Opus, M._
 
 - Photos: drag-to-reorder in the editor (move up/down buttons today). _Est: Sonnet, M (reorder rewrites the text references)._
 
