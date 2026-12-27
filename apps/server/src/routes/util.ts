@@ -20,8 +20,11 @@ export async function parseBody<S extends ZodType>(
 export const badRequest = (c: Context) => c.json({ error: 'invalid_request' }, 400)
 export const notFound = (c: Context) => c.json({ error: 'not_found' }, 404)
 
-/** Answers with one page of a list, or a 400 for a malformed cursor; any other error stays a 500. */
-export function pageOr400<T extends object>(c: Context, page: () => T) {
+/**
+ * Answers with one page of a list, or a 400 for a malformed cursor; any other error stays a 500. The
+ * return type is spelled out because Hono's inferred one is too long for the compiler to write down.
+ */
+export function pageOr400<T extends object>(c: Context, page: () => T): Response {
   try {
     return c.json(page())
   } catch (e) {
