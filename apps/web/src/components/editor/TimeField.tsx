@@ -229,7 +229,12 @@ function Wheel({
   const box = useRef<HTMLDivElement>(null)
   // The row in the band right now, while it moves; `index` only changes once it settles.
   const [live, setLive] = useState(index)
-  const settle = useRef<number | undefined>(undefined)
+  // The pending settle: its timer, then the frame it waits for (see settleSoon).
+  const settle = useRef({ timer: 0, frame: 0 })
+  const cancelSettle = () => {
+    window.clearTimeout(settle.current.timer)
+    cancelAnimationFrame(settle.current.frame)
+  }
   // The latest handler: a wheel that settles after another one's change must not write back the
   // other's old value, which an older render's closure would still hold.
   const pickRef = useRef(onPick)
@@ -241,7 +246,53 @@ function Wheel({
     indexRef.current = index
   }, [index])
 
+  // The row the wheel was sent to, while it is rolling there; null when it is still, or in the
+  // user's hand. It settles nowhere else (see settleSoon).
+  const target = useRef<number | null>(null)
+  const scrollToRow = (el: HTMLDivElement, row: number) =>
+    el.scrollTo({ top: row * ROW, behavior: reducedMotion() ? 'auto' : 'smooth' })
+
   const rowAt = (top: number) => Math.min(items.length - 1, Math.max(0, Math.round(top / ROW)))
+
+  useEffect(() => cancelSettle, [])
+
+  const onScroll = () => {
+    const el = box.current
+    if (!el) return
+    setLive(rowAt(el.scrollTop))
+    // Arrived: from here on it is an ordinary wheel, free to be scrolled away again.
+    if (target.current !== null && Math.abs(el.scrollTop - target.current * ROW) < 1)
+      target.current = null
+    settleSoon(el)
+  }
+  // Once the wheel has been still a moment, the row in the band becomes the value. "Still" can be a
+  // page that hangs while the wheel rolls, with some row just passing: a wheel that was sent
+  // somewhere goes on to its target, and one flung by a finger gets two frames to move again (its
+  // scroll event starts the wait over).
+  const settleSoon = (el: HTMLDivElement) => {
+    cancelSettle()
+    const settled = () => {
+      if (drag.current) return // a held mouse drag settles when it is let go
+      const at = rowAt(el.scrollTop)
+      if (target.current !== null && at !== target.current) {
+        scrollToRow(el, target.current)
+        settleSoon(el)
+        return
+      }
+      target.current = null
+      if (at !== indexRef.current) pickRef.current(at)
+    }
+    const nextFrame = (then: () => void) => {
+      settle.current.frame = requestAnimationFrame(then)
+    }
+    settle.current.timer = window.setTimeout(() => nextFrame(() => nextFrame(settled)), SETTLE_MS)
+  }
+
+  const rollTo = (el: HTMLDivElement, row: number) => {
+    target.current = row
+    scrollToRow(el, row)
+    settleSoon(el) // a wheel already on the row doesn't scroll, so no scroll event follows
+  }
 
   // Opening puts the value in the band at once; a change from outside (Set to now) rolls there.
   const placed = useRef(false)
@@ -249,38 +300,22 @@ function Wheel({
     const el = box.current
     if (!el) return
     setLive(index)
-    if (rowAt(el.scrollTop) === index && placed.current) return
-    el.scrollTo({
-      top: index * ROW,
-      behavior: placed.current && !reducedMotion() ? 'smooth' : 'auto',
-    })
-    placed.current = true
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- rowAt only reads `items.length`
+    if (!placed.current) {
+      placed.current = true
+      el.scrollTo({ top: index * ROW })
+      return
+    }
+    // Passing the row isn't being there: a wheel on its way elsewhere is sent back.
+    if (rowAt(el.scrollTop) === index && (target.current ?? index) === index) return
+    rollTo(el, index)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- both only read refs and `items.length`
   }, [index])
-  useEffect(() => () => window.clearTimeout(settle.current), [])
-
-  const onScroll = () => {
-    const el = box.current
-    if (!el) return
-    setLive(rowAt(el.scrollTop))
-    settleSoon(el)
-  }
-  // Once the wheel has been still a moment, the row in the band becomes the value.
-  const settleSoon = (el: HTMLDivElement) => {
-    window.clearTimeout(settle.current)
-    settle.current = window.setTimeout(() => {
-      if (drag.current) return // a held mouse drag settles when it is let go
-      wheelTarget.current = null
-      const at = rowAt(el.scrollTop)
-      if (at !== indexRef.current) pickRef.current(at)
-    }, SETTLE_MS)
-  }
-
   // A mouse can't fling a scroller the way a finger can, so a drag scrolls it by hand. Snapping is
   // off while it moves (or each step would snap back) and the nearest row rolls in on release.
   // The pointer is captured only once it has moved, so a plain click still reaches its row.
   const drag = useRef<{ y: number; top: number; moved: boolean } | null>(null)
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    target.current = null // the user has hold of it now
     if (e.pointerType !== 'mouse' || e.button !== 0) return
     drag.current = { y: e.clientY, top: e.currentTarget.scrollTop, moved: false }
   }
@@ -302,14 +337,12 @@ function Wheel({
     if (!d?.moved) return
     const el = e.currentTarget
     el.style.scrollSnapType = ''
-    el.scrollTo({ top: rowAt(el.scrollTop) * ROW, behavior: reducedMotion() ? 'auto' : 'smooth' })
-    settleSoon(el) // a drag let go right on a row scrolls no further, so no scroll event follows
+    rollTo(el, rowAt(el.scrollTop))
   }
 
   // A mouse wheel notch scrolls about 100px natively, two or three rows at once. Each notch moves
   // one row instead; a touchpad's stream of small deltas moves one row per WHEEL_PX. React's
   // onWheel is passive, so this listens natively to be allowed to preventDefault.
-  const wheelTarget = useRef<number | null>(null)
   useEffect(() => {
     const el = box.current
     if (!el) return
@@ -330,15 +363,12 @@ function Wheel({
         steps = Math.sign(steps)
         acc = 0
       }
-      const from = wheelTarget.current ?? rowAt(el.scrollTop)
-      const to = Math.min(items.length - 1, Math.max(0, from + steps))
-      wheelTarget.current = to
-      el.scrollTo({ top: to * ROW, behavior: reducedMotion() ? 'auto' : 'smooth' })
-      settleSoon(el)
+      const from = target.current ?? rowAt(el.scrollTop)
+      rollTo(el, Math.min(items.length - 1, Math.max(0, from + steps)))
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- rowAt and settleSoon read refs and `items.length`
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- rowAt and rollTo read refs and `items.length`
   }, [items.length])
 
   const roll = (to: number) => {
@@ -394,9 +424,7 @@ function Wheel({
           <div
             key={text}
             aria-hidden="true"
-            onClick={() =>
-              box.current?.scrollTo({ top: i * ROW, behavior: reducedMotion() ? 'auto' : 'smooth' })
-            }
+            onClick={() => box.current && rollTo(box.current, i)}
             className={cn(
               'grid shrink-0 cursor-pointer snap-center place-items-center text-base tabular-nums',
               i === live ? 'font-medium text-on-secondary-container' : 'text-on-surface-variant',

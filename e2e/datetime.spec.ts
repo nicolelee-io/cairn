@@ -113,7 +113,9 @@ test('the time wheels: keys, a scroll and a tap all set what sits in the middle'
   await page.keyboard.press('ArrowDown')
   await expect(hour).toHaveAttribute('aria-valuetext', '1')
 
-  // A scroll: whatever row the wheel settles on is the value.
+  // A scroll: whatever row the wheel settles on is the value. The wheel must be at rest first:
+  // jumping it from a script while it rolls makes Chrome overshoot, which a finger can't do.
+  await expect.poll(() => minute.evaluate((el) => el.scrollTop)).toBe(6 * 40)
   await minute.evaluate((el) => el.scrollTo({ top: 30 * 40 }))
   await expect(minute).toHaveAttribute('aria-valuetext', '30')
 
@@ -129,6 +131,36 @@ test('the time wheels: keys, a scroll and a tap all set what sits in the middle'
   await expect(entryPane(page).getByRole('article')).toContainText('1:30 AM')
   // 1:30 AM in Denver (UTC-6) on 12 April.
   expect((await api.getEntry(entry.id)).entry.createdAt).toBe(Date.UTC(2026, 3, 12, 7, 30))
+})
+
+test('a wheel that stalls while it rolls does not stop on a passing row', async ({
+  page,
+  api,
+  journal,
+}, info) => {
+  const { entry } = await api.createEntry({
+    journalId: journal.id,
+    bodyMd: '# Stalled wheel',
+    createdAt: denverNoon(4, 13),
+    timezone: DENVER,
+  })
+  await page.goto(`/j/${journal.id}/entry/${entry.id}/edit`)
+  const dialog = await openWheels(page, isPhone(info.project.name))
+  const hour = dialog.getByRole('spinbutton', { name: 'Hour' })
+  // Hang the page for longer than a wheel's settle time, several times while it rolls.
+  await hour.evaluate((el) => {
+    let events = 0
+    el.addEventListener('scroll', () => {
+      if (++events % 2 || events > 10) return
+      const end = performance.now() + 160
+      while (performance.now() < end);
+    })
+  })
+  await hour.focus()
+  await page.keyboard.press('Home') // from 12 to 1, eleven rows away
+  await expect.poll(() => hour.evaluate((el) => el.scrollTop)).toBe(0)
+  await page.waitForTimeout(300) // longer than the settle time, so a late pick would show
+  await expect(hour).toHaveAttribute('aria-valuetext', '1')
 })
 
 test('with a mouse: drag a wheel, or type a time', async ({ page, api, journal }, info) => {
@@ -156,8 +188,11 @@ test('with a mouse: drag a wheel, or type a time', async ({ page, api, journal }
   await expect(field).toHaveValue('12:03 PM')
 
   // A scroll-wheel notch (100px) moves one row, not the two or three it would scroll natively.
-  await page.mouse.wheel(0, 100)
-  await expect(minute).toHaveAttribute('aria-valuetext', '04')
+  // Chromium now and then never delivers the first one to the page, so that one may be sent again.
+  await expect(async () => {
+    await page.mouse.wheel(0, 100)
+    await expect(minute).toHaveAttribute('aria-valuetext', '04', { timeout: 1500 })
+  }).toPass({ timeout: 6000 })
   await page.mouse.wheel(0, 100)
   await page.mouse.wheel(0, 100)
   await expect(minute).toHaveAttribute('aria-valuetext', '06')

@@ -13,6 +13,8 @@ a minor release can include a database migration, a major one needs you to act w
   the text, and no longer drops what you type while the save is on its way. Undo now reaches back
   past that save too.
 - After Ctrl+S, the editor no longer goes on saying "Draft saved" once the entry itself is saved.
+- The time wheels no longer stop on a row they were only passing when the device stalls for a moment,
+  which could set the wrong time.
 - The backup container keeps to `BACKUP_TIME` even where the container's clock runs slow (seen under
   WSL2, where nightly backups drifted hours late), and a backup missed because the container was
   stopped or restarted now runs when it starts again.

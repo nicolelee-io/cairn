@@ -16,8 +16,6 @@ Features and ideas to build; finished ones move to [todo-completed.md](todo-comp
 
 Planned for 1.2.0, in this order.
 
-- Fix the time wheels sometimes ending one row off, since it can save the wrong time. Details in [tech-debt.md](tech-debt.md) (Bugs). _Est: Sonnet, S to M._
-
 - Cleanup batch from the 2026-12-27 code audit, each with its own entry in [tech-debt.md](tech-debt.md): false warnings when an import is re-run, the Prompts page crash without localStorage, the two import cycles in `lib/`, the bad trash cursor, the extra space in two Account dialogs, and the unused code and outdated comments. _Est: Sonnet, S in total._
 
 - Photo uploads that sit at 100%: a photo upload once reached 100% and then hung for about 30 seconds. The bar only counts bytes sent, so after that it says nothing while the request finishes its trip and the server makes the derivatives. The cause is unknown: the pipeline took under 1 s on the dev machine for synthetic 12 and 50 MP JPEGs (2026-12-27), so either the server was short of CPU or memory, or the time went on the network or tunnel after the browser had handed the bytes over. Show "Processing" instead of 100% (`editor/PhotoStrip.tsx`, `useUploads.ts`) and log how long receiving and processing each take when an upload is slow (`routes/photos.ts`), so the next one explains itself. Resizing on the device waits for what this shows (see Later). _Est: Sonnet, S._
