@@ -112,36 +112,47 @@ export function useEntryDraft({
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null)
   const newId = init.newId
 
-  const set = (patch: Partial<DraftFields>) => setFields((f) => ({ ...f, ...patch }))
   const dirty = !sameFields(fields, baseline) || removedLoose.length > 0
 
   // ---- Autosave ----
-  const latest = useRef({ fields, baseline, baseRev })
+  // A draft names its new entry until the entry exists (the first save turns it into an edit).
+  const draftNewId = isNew ? newId : null
+  const latest = useRef({ fields, baseline, baseRev, draftNewId, target })
   useLayoutEffect(() => {
-    latest.current = { fields, baseline, baseRev }
+    latest.current = { fields, baseline, baseRev, draftNewId, target }
   })
+  // `latest` moves at once, not on the next render: a save key pressed right after the last
+  // keystroke must send that keystroke too.
+  const set = (change: Partial<DraftFields> | ((f: DraftFields) => DraftFields)) => {
+    const next = typeof change === 'function' ? change : (f: DraftFields) => ({ ...f, ...change })
+    latest.current = { ...latest.current, fields: next(latest.current.fields) }
+    setFields(next)
+  }
   // Set once the draft is deliberately gone (saved or discarded) so a late flush can't resurrect it.
   const settled = useRef(false)
 
   const persist = useCallback(
     (quiet: boolean) => {
       if (settled.current) return false
-      const { fields: f, baseline: b, baseRev: rev } = latest.current
+      // The slot too: an old draft kept under 'new' moves to its entry's id on the first save, and
+      // a flush on the way must not write the old slot again.
+      const { fields: f, baseline: b, baseRev: rev, draftNewId: id, target: slot } = latest.current
       if (sameFields(f, b)) {
-        clearDraft(userId, target)
+        clearDraft(userId, slot)
         return false
       }
-      const ok = saveDraft(userId, target, { ...f, newId: isNew ? newId : null, baseRev: rev })
+      const ok = saveDraft(userId, slot, { ...f, newId: id, baseRev: rev })
       if (ok && !quiet) setDraftSavedAt(Date.now())
       return ok // whether a draft is now kept
     },
-    [userId, target, isNew, newId],
+    [userId],
   )
 
   useEffect(() => {
     const t = setTimeout(() => persist(false), DRAFT_DELAY_MS)
     return () => clearTimeout(t)
-  }, [fields, persist])
+    // The baseline too: a save drops the draft, so what was typed meanwhile needs it back.
+  }, [fields, baseline, persist])
 
   // Leaving with unsent changes says so, with a way to find them again.
   const persistNow = useRef(persist)
@@ -179,6 +190,7 @@ export function useEntryDraft({
     setRemovedLoose([])
     setBaseRev(source.kind === 'edit' ? source.detail.entry.rev : null)
     setRestored(null)
+    setDraftSavedAt(null)
     clearDraft(userId, target)
   }
 
@@ -190,6 +202,7 @@ export function useEntryDraft({
     setRemovedLoose([])
     setBaseRev(detail.entry.rev)
     setRestored(null)
+    setDraftSavedAt(null)
     clearDraft(userId, target)
   }
 
@@ -204,8 +217,9 @@ export function useEntryDraft({
     setBaseRev(detail.entry.rev)
     setRemovedLoose([])
     setRestored(null)
+    setDraftSavedAt(null)
     clearDraft(userId, target)
-    if (sameFields(latest.current.fields, sent)) setFields(saved)
+    setFields((f) => (sameFields(f, sent) ? saved : f))
   }
 
   return {

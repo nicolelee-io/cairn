@@ -79,7 +79,7 @@ The format is nested by category, so it is easy to write by hand or have an LLM 
 
 ## Editor handoff
 
-"Write about this" goes to `/new?prompt=<text>`. `NewEntryPage` seeds the editor with `# <prompt>` and a blank line, with the cursor below it. The text sits in the draft, so closing the editor keeps it. It opens in the default journal, as `/new` does.
+"Write about this" goes to `/new?prompt=<text>`. `EntryEditorPage` seeds the editor with `# <prompt>` and a blank line, with the cursor below it. The text sits in the draft, so closing the editor keeps it. It opens in the default journal, as `/new` does.
 
 ## Testing
 

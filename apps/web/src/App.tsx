@@ -14,10 +14,9 @@ import { TrashPage } from './pages/TrashPage.tsx'
 import { TrashEntryPage } from './pages/TrashEntryPage.tsx'
 import { UsersPage } from './pages/UsersPage.tsx'
 import { DraftsPage } from './pages/DraftsPage.tsx'
-import { EditEntryPage } from './pages/EditEntryPage.tsx'
+import { EntryEditorPage } from './pages/EntryEditorPage.tsx'
 import { EntryPage } from './pages/EntryPage.tsx'
 import { InsightsPage } from './pages/InsightsPage.tsx'
-import { NewEntryPage } from './pages/NewEntryPage.tsx'
 import { AllPromptsPage } from './pages/AllPromptsPage.tsx'
 import { PromptsPage } from './pages/PromptsPage.tsx'
 import { AdminPromptsPage } from './pages/AdminPromptsPage.tsx'
@@ -62,10 +61,10 @@ export function App() {
                 <Route path="j/:journalId" element={<ReaderEmpty />} />
                 <Route path="entry/:id" element={<EntryPage />} />
                 <Route path="j/:journalId/entry/:id" element={<EntryPage />} />
-                <Route path="entry/:id/edit" element={<EditEntryPage />} />
-                <Route path="j/:journalId/entry/:id/edit" element={<EditEntryPage />} />
-                <Route path="new" element={<NewEntryPage />} />
-                <Route path="j/:journalId/new" element={<NewEntryPage />} />
+                <Route path="entry/:id/edit" element={<EntryEditorPage />} />
+                <Route path="j/:journalId/entry/:id/edit" element={<EntryEditorPage />} />
+                <Route path="new" element={<EntryEditorPage />} />
+                <Route path="j/:journalId/new" element={<EntryEditorPage />} />
               </Route>
               <Route path="insights" element={<InsightsPage />} />
               <Route path="prompts" element={<PromptsPage />} />

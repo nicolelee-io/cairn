@@ -9,6 +9,10 @@ a minor release can include a database migration, a major one needs you to act w
 
 ### Fixed
 
+- Saving a new entry with Ctrl+S (Cmd+S) for the first time no longer moves the caret to the top of
+  the text, and no longer drops what you type while the save is on its way. Undo now reaches back
+  past that save too.
+- After Ctrl+S, the editor no longer goes on saying "Draft saved" once the entry itself is saved.
 - The backup container keeps to `BACKUP_TIME` even where the container's clock runs slow (seen under
   WSL2, where nightly backups drifted hours late), and a backup missed because the container was
   stopped or restarted now runs when it starts again.

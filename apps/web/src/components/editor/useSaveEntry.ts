@@ -24,7 +24,6 @@ export function useSaveEntry({
   entryId,
   newId,
   target,
-  fields,
   baseline,
   baseRev,
   removedLoose,
@@ -39,7 +38,6 @@ export function useSaveEntry({
   newId: string
   /** The draft's slot, which the outbox clears when the queued save lands. */
   target: string
-  fields: DraftFields
   baseline: DraftFields
   baseRev: number | null
   removedLoose: string[]
@@ -62,6 +60,7 @@ export function useSaveEntry({
     path: string,
     id: string,
     body: Record<string, unknown>,
+    fields: DraftFields,
   ): Promise<EntryDetail | null> =>
     sendOrQueue(userId, {
       method,
@@ -72,10 +71,10 @@ export function useSaveEntry({
       draft: { ...fields, newId: isNew ? newId : null, baseRev },
     })
 
-  // The variables: whether to close afterwards, and `sent`, a snapshot of the fields at the click
-  // (to tell whether more was typed while the request was out).
+  // The variables: whether to close afterwards, and `sent`, the fields to save as they were at the
+  // click (also what tells whether more was typed while the request was out).
   const save = useMutation<EntryDetail | null, Error, { close: boolean; sent: DraftFields }>({
-    mutationFn: (): Promise<EntryDetail | null> => {
+    mutationFn: ({ sent: fields }): Promise<EntryDetail | null> => {
       if (isNew) {
         const {
           journalId,
@@ -90,7 +89,7 @@ export function useSaveEntry({
           weather,
           tags,
         } = fields
-        return send('POST', '/entries', newId, {
+        const body = {
           id: newId,
           journalId,
           bodyMd,
@@ -105,7 +104,8 @@ export function useSaveEntry({
           // null says "no weather" (so none is fetched); `auto` is what a new entry does anyway.
           weather: weather === null ? null : 'auto' in weather ? undefined : weather,
           tags: tags.length ? tags : undefined,
-        })
+        }
+        return send('POST', '/entries', newId, body, fields)
       }
       // Only what changed, so an edit made elsewhere to another field is not overwritten.
       const changed = Object.fromEntries(
@@ -121,11 +121,12 @@ export function useSaveEntry({
           )
           .map((k) => [k, fields[k]]),
       )
-      return send('PATCH', `/entries/${entryId}`, entryId ?? newId, {
+      const body = {
         ...changed,
         baseRev: baseRev ?? undefined,
         removeMediaIds: removedLoose.length ? removedLoose : undefined,
-      })
+      }
+      return send('PATCH', `/entries/${entryId}`, entryId ?? newId, body, fields)
     },
     onSuccess: async (detail, { close, sent }) => {
       if (detail && !close) {

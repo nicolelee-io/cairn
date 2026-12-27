@@ -9,11 +9,12 @@ import {
   photoRefs,
   stripPhotoRef,
   swapPhotoRefs,
+  type EntryDetail,
   type Journal,
   type Photo,
 } from '@cairn/shared'
 import { useMe } from '../../auth/useAuth.ts'
-import { type DraftFields } from '../../lib/draft.ts'
+import { sameFields, type DraftFields } from '../../lib/draft.ts'
 import { currentPosition, describePoint } from '../../lib/geolocate.ts'
 import { plural } from '../../lib/format.ts'
 import { useWordCount } from '../../lib/wordCount.ts'
@@ -71,13 +72,21 @@ export type { EditorSource }
 export function EntryEditor({
   userId,
   journals,
-  source,
+  source: opened,
+  onCreated,
 }: {
   userId: string
   /** Active journals only: the ones an entry can be written to or moved into. */
   journals: Journal[]
+  /** What to edit. It may go from `new` to `edit` once, when a new entry is first saved. */
   source: EditorSource
+  /** A new entry was saved and the editor is moving to its edit route: keep this instance there. */
+  onCreated?: (id: string) => void
 }) {
+  // A new entry after its first Ctrl+S: an edit from that moment, even before the route follows.
+  const [created, setCreated] = useState<EntryDetail | null>(null)
+  const source: EditorSource =
+    opened.kind === 'new' && created ? { kind: 'edit', detail: created } : opened
   const navigate = useNavigate()
   const goBack = useGoBack()
   const location = useLocation()
@@ -117,8 +126,6 @@ export function EntryEditor({
   const fromDrafts = (location.state as { fromDrafts?: boolean } | null)?.fromDrafts === true
   // Opened with the reader's Edit button: the reader is the history entry just behind us.
   const fromReader = (location.state as { fromReader?: boolean } | null)?.fromReader === true
-  // Arrived by a save that kept the editor open (a new entry's first Ctrl+S): keep typing.
-  const keepFocus = (location.state as { keepFocus?: boolean } | null)?.keepFocus === true
   const [sourceMode, setSource] = useSourceMode()
   const immersive = useImmersive()
   const [viewing, setViewing] = useState<string | null>(null)
@@ -172,7 +179,7 @@ export function EntryEditor({
   const setMoved = (
     patch: Partial<Pick<DraftFields, 'location' | 'createdAt' | 'timezone' | 'allDay'>>,
   ) =>
-    setFields((f) => {
+    set((f) => {
       const next = { ...f, ...patch }
       return {
         ...next,
@@ -196,7 +203,7 @@ export function EntryEditor({
   const fileInput = useRef<HTMLInputElement>(null)
   const cameraInput = useRef<HTMLInputElement>(null)
   const appendBlock = (md: string) =>
-    setFields((f) => {
+    set((f) => {
       const e = insertBlock(f.bodyMd, f.bodyMd.length, f.bodyMd.length, md)
       return { ...f, bodyMd: f.bodyMd + e.insert }
     })
@@ -227,7 +234,11 @@ export function EntryEditor({
           (a) => !fileIds.includes(a.id) && !removedLoose.includes(a.id),
         )
       : []
-  const canSave = dirty && !photoUploads.busy && (!isNew || fields.bodyMd.trim() !== '')
+  const savable = (f: DraftFields) => !photoUploads.busy && (!isNew || f.bodyMd.trim() !== '')
+  const canSave = dirty && savable(fields)
+  // For the save keys, which can come before the last keystrokes have rendered.
+  const dirtyNow = () =>
+    !sameFields(latest.current.fields, latest.current.baseline) || removedLoose.length > 0
 
   const { save, conflict, setConflict, error, setError } = useSaveEntry({
     userId,
@@ -235,7 +246,6 @@ export function EntryEditor({
     entryId,
     newId,
     target: draft.target,
-    fields,
     baseline,
     baseRev,
     removedLoose,
@@ -243,23 +253,23 @@ export function EntryEditor({
     setBaseRev: draft.setBaseRev,
     onSaved: toReader,
     onStayed: (detail, sent) => {
+      draft.adoptSaved(detail, sent)
       if (isNew) {
-        // The entry exists now, so carry on in the edit route (a PATCH from here on). It remounts
-        // with the server's copy, and `keepFocus` puts the caret back in the text.
-        draft.settle()
-        navigate(`${base}/entry/${detail.entry.id}/edit`, {
-          replace: true,
-          state: { keepFocus: true },
-        })
-      } else draft.adoptSaved(detail, sent)
+        // The entry exists now, so carry on in the edit route (a PATCH from here on), in this same
+        // editor: whatever was typed meanwhile, the caret and the undo history stay.
+        setCreated(detail)
+        onCreated?.(detail.entry.id)
+        navigate(`${base}/entry/${detail.entry.id}/edit`, { replace: true })
+      }
     },
   })
 
   // Save keeps the editor open (Ctrl+S); `close` goes on to the reader (the header button).
   const submit = (close: boolean) => {
-    if (canSave && !save.isPending) {
+    const now = latest.current.fields
+    if (dirtyNow() && savable(now) && !save.isPending) {
       setError(null)
-      save.mutate({ close, sent: fields })
+      save.mutate({ close, sent: now })
     }
   }
   const sourceTip = useTip(
@@ -301,7 +311,7 @@ export function EntryEditor({
   useShortcuts([
     { id: 'editor.save', run: () => submit(false) },
     // With nothing left to save (Ctrl+S just ran) it simply closes.
-    { id: 'editor.saveClose', run: () => (dirty ? submit(true) : leave()) },
+    { id: 'editor.saveClose', run: () => (dirtyNow() ? submit(true) : leave()) },
     // The mood picker and the journal list close on Esc themselves.
     {
       id: 'editor.leave',
@@ -309,7 +319,7 @@ export function EntryEditor({
         !moodOpen &&
         !editor.current?.completionOpen() &&
         !document.querySelector('[aria-haspopup="listbox"][aria-expanded="true"]'),
-      run: () => (dirty ? setLeaveOpen(true) : leave()),
+      run: () => (dirtyNow() ? setLeaveOpen(true) : leave()),
     },
     { id: 'editor.bold', run: () => runEdit(bold) },
     { id: 'editor.italic', run: () => runEdit(italic) },
@@ -531,7 +541,7 @@ export function EntryEditor({
           placeholder="Start writing. A short first line, or a # heading, becomes the title."
           // New entries open straight into writing; an edit waits for a tap so the keyboard
           // doesn't cover the text being read.
-          autoFocus={isNew || keepFocus}
+          autoFocus={isNew}
           caretAtEnd={source.kind === 'new' && !!source.prompt}
           // The phone toolbar covers the bottom of the screen.
           bottomMargin={wide ? 160 : 64}
@@ -569,7 +579,7 @@ export function EntryEditor({
       <EntryMetaBar
         fields={fields}
         journals={journals}
-        locating={locating}
+        locating={locating && isNew}
         onJournal={(journalId) => set({ journalId })}
         onDone={focusText}
         onDate={() => setDateOpen(true)}

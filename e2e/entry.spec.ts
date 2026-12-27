@@ -61,6 +61,12 @@ test('Ctrl+S saves and stays in the editor; Ctrl+Shift+S saves and closes', asyn
   await expect(page.locator('.cm-content')).toContainText('First paragraph.')
   await expect(page.getByRole('button', { name: 'Save and close' })).toBeDisabled()
 
+  // Still the same editor, so undo reaches back past the save.
+  await page.keyboard.press('Control+z')
+  await expect(page.locator('.cm-content')).not.toContainText('First paragraph.')
+  await page.keyboard.press('Control+y')
+  await expect(page.locator('.cm-content')).toContainText('First paragraph.')
+
   // Typing carries straight on, and the next Ctrl+S is an edit of the same entry.
   await page.keyboard.type('\n\nSecond paragraph.')
   await expect(page.getByRole('button', { name: 'Save and close' })).toBeEnabled()
@@ -75,7 +81,75 @@ test('Ctrl+S saves and stays in the editor; Ctrl+Shift+S saves and closes', asyn
   await page.keyboard.type('\n\nThird paragraph.')
   await page.keyboard.press('Control+Shift+s')
   await expect(entryPane(page).getByRole('article')).toContainText('Third paragraph.')
-  expect((await api.getEntry(id)).entry.bodyMd).toContain('Third paragraph.')
+  expect((await api.getEntry(id)).entry.bodyMd).toMatch(
+    /^# Keep going\s+First paragraph\.\s*Second paragraph\.\s*Third paragraph\.$/,
+  )
+})
+
+test('the first Ctrl+S of a new entry keeps the caret where it was', async ({
+  page,
+  api,
+  journal,
+}) => {
+  await page.goto(`/j/${journal.id}/new`)
+  await typeInEditor(page, '# Caret\n\nStart end.')
+  // Mid-text, so neither the top nor the end would pass by luck.
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('Control+s')
+  await expect(page).toHaveURL(/\/entry\/[^/]+\/edit$/)
+  const id = page.url().split('/entry/')[1]!.split('/')[0]!
+  await page.keyboard.type('middle ')
+  await page.keyboard.press('Control+Shift+s')
+  await expect(entryPane(page).getByRole('article')).toContainText('Start middle end.')
+  expect((await api.getEntry(id)).entry.bodyMd).toBe('# Caret\n\nStart middle end.')
+})
+
+test('typing while a new entry’s first save is on its way is kept', async ({
+  page,
+  api,
+  journal,
+}) => {
+  // Hold the answer back until more has been typed, as a slow connection would.
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => (answer = resolve))
+  await page.route('**/api/entries', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    const response = await route.fetch()
+    await held
+    await route.fulfill({ response })
+  })
+  await page.goto(`/j/${journal.id}/new`)
+  await typeInEditor(page, '# Slow save\n\nBefore.')
+  const sent = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/api/entries'))
+  await page.keyboard.press('Control+s')
+  await sent
+  await page.keyboard.type(' During.')
+  answer()
+  await expect(page).toHaveURL(/\/entry\/[^/]+\/edit$/)
+  const id = page.url().split('/entry/')[1]!.split('/')[0]!
+  await page.keyboard.type(' After.')
+  await expect(page.locator('.cm-content')).toContainText('Before. During. After.')
+  await expect(page.getByText('Restored your unsaved draft.')).toBeHidden()
+  await page.keyboard.press('Control+Shift+s')
+  await expect(entryPane(page).getByRole('article')).toContainText('Before. During. After.')
+  expect((await api.getEntry(id)).entry.bodyMd).toBe('# Slow save\n\nBefore. During. After.')
+})
+
+test('a new entry started from a just-saved one is blank', async ({ page, journal }, info) => {
+  test.skip(isPhone(info.project.name), 'the sidebar is beside the editor on desktop only')
+  await page.goto(`/j/${journal.id}/new`)
+  await typeInEditor(page, '# The one before')
+  await page.keyboard.press('Control+s')
+  await expect(page).toHaveURL(/\/entry\/[^/]+\/edit$/)
+  // Straight from its editor to a new one, with no other page in between.
+  await page
+    .getByRole('navigation')
+    .getByRole('link', { name: journal.name })
+    .click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'New entry here' }).click()
+  await expect(page).toHaveURL(/\/new$/)
+  await expect(page.locator('.cm-content')).toBeVisible()
+  await expect(page.locator('.cm-content')).not.toContainText('The one before')
 })
 
 test('an Open link pill appears while the caret is in a link', async ({ page, journal }) => {

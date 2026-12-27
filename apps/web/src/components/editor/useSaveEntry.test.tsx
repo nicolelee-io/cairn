@@ -25,6 +25,7 @@ const replyWith = (value: unknown) => (outbox.reply = () => Promise.resolve(valu
 const failWith = (e: Error) => (outbox.reply = () => Promise.reject(e))
 
 const baseline = fieldsOf(detail())
+const sent = { ...baseline, bodyMd: 'changed', starred: true }
 // One client for the whole run: a wrapper that built its own would be replaced on every re-render.
 const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
 const wrapper = ({ children }: { children: ReactNode }) => (
@@ -38,7 +39,6 @@ function setup(over: Partial<Parameters<typeof useSaveEntry>[0]> = {}) {
     entryId: 'e1',
     newId: 'new-id',
     target: 'e1',
-    fields: { ...baseline, bodyMd: 'changed', starred: true },
     baseline,
     baseRev: 3,
     removedLoose: [] as string[],
@@ -60,7 +60,7 @@ describe('useSaveEntry', () => {
   it('PATCHes only the changed fields with the base revision', async () => {
     replyWith(detail({ bodyMd: 'changed', starred: true, rev: 4 }))
     const { result, props } = setup()
-    act(() => result.current.save.mutate({ close: true, sent: props.fields }))
+    act(() => result.current.save.mutate({ close: true, sent }))
     await waitFor(() => expect(props.onSaved).toHaveBeenCalledWith('e1'))
     const req = outbox.calls[0]!
     expect(req).toMatchObject({ method: 'PATCH', path: '/entries/e1' })
@@ -71,7 +71,7 @@ describe('useSaveEntry', () => {
   it('POSTs a whole new entry under its client id', async () => {
     replyWith(detail({ id: 'new-id' }))
     const { result, props } = setup({ isNew: true, entryId: null, baseRev: null, target: 'new-id' })
-    act(() => result.current.save.mutate({ close: true, sent: props.fields }))
+    act(() => result.current.save.mutate({ close: true, sent }))
     await waitFor(() => expect(props.onSaved).toHaveBeenCalled())
     const req = outbox.calls[0]!
     expect(req).toMatchObject({ method: 'POST', path: '/entries' })
@@ -82,8 +82,8 @@ describe('useSaveEntry', () => {
     const saved = detail({ bodyMd: 'changed', rev: 4 })
     replyWith(saved)
     const { result, props } = setup()
-    act(() => result.current.save.mutate({ close: false, sent: props.fields }))
-    await waitFor(() => expect(props.onStayed).toHaveBeenCalledWith(saved, props.fields))
+    act(() => result.current.save.mutate({ close: false, sent }))
+    await waitFor(() => expect(props.onStayed).toHaveBeenCalledWith(saved, sent))
     expect(props.onSaved).not.toHaveBeenCalled()
     expect(props.settle).not.toHaveBeenCalled()
   })
@@ -91,7 +91,7 @@ describe('useSaveEntry', () => {
   it('closes onto the entry when the save was parked in the outbox', async () => {
     replyWith(null)
     const { result, props } = setup()
-    act(() => result.current.save.mutate({ close: false, sent: props.fields }))
+    act(() => result.current.save.mutate({ close: false, sent }))
     await waitFor(() => expect(props.onSaved).toHaveBeenCalledWith('e1'))
     expect(props.settle).toHaveBeenCalled()
   })
@@ -100,7 +100,7 @@ describe('useSaveEntry', () => {
     const theirs = detail({ bodyMd: 'theirs', rev: 9 })
     failWith(new ApiError(409, { error: 'conflict', current: theirs }))
     const { result, props } = setup()
-    act(() => result.current.save.mutate({ close: true, sent: props.fields }))
+    act(() => result.current.save.mutate({ close: true, sent }))
     await waitFor(() => expect(result.current.conflict?.entry.rev).toBe(9))
     expect(props.setBaseRev).toHaveBeenCalledWith(9)
     expect(result.current.error).toBeNull()
@@ -112,16 +112,16 @@ describe('useSaveEntry', () => {
     ['journal_not_found', /no longer exists/],
   ])('explains %s', async (code, message) => {
     failWith(new ApiError(409, { error: code }))
-    const { result, props } = setup()
-    act(() => result.current.save.mutate({ close: true, sent: props.fields }))
+    const { result } = setup()
+    act(() => result.current.save.mutate({ close: true, sent }))
     await waitFor(() => expect(result.current.error).toMatch(message))
     expect(result.current.conflict).toBeNull()
   })
 
   it('falls back to a generic message for other failures', async () => {
     failWith(new ApiError(500, null))
-    const { result, props } = setup()
-    act(() => result.current.save.mutate({ close: true, sent: props.fields }))
+    const { result } = setup()
+    act(() => result.current.save.mutate({ close: true, sent }))
     await waitFor(() => expect(result.current.error).toMatch(/Couldn’t save/))
   })
 })
