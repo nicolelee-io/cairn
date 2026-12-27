@@ -109,6 +109,8 @@ export const JournalExtrasSchema = z.looseObject({
     icon: nullableStr,
     description: nullableStr,
     archivedAt: nullableNum,
+    hideFromAll: extra(z.boolean()),
+    autoLocation: extra(z.boolean().nullable()),
     sortOrder: extra(z.number().int()),
   }),
 })

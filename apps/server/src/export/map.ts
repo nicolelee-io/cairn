@@ -250,6 +250,8 @@ export function journalShell(journal: ExportedJournal): Json {
         icon: journal.icon,
         description: journal.description,
         archivedAt: journal.archivedAt,
+        hideFromAll: journal.hideFromAll,
+        autoLocation: journal.autoLocation,
         sortOrder: journal.sortOrder,
       },
     },

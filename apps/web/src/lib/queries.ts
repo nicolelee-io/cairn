@@ -258,13 +258,21 @@ export function useInsightsStats(today: string, range: InsightsRange) {
 
 const journalQs = (journalId?: string) => (journalId ? `&journalId=${journalId}` : '')
 
-/** `journalId` narrows to one journal (the Entries calendar); Insights covers them all. */
-export function useInsightsMonth(month: string, journalId?: string, enabled = true) {
+/** What a month or a day covers: the Entries calendar's one journal or All Entries, or for Insights every journal. */
+interface InsightsScope {
+  journalId?: string
+  /** Also the journals hidden from All Entries. */
+  includeHidden?: boolean
+}
+const scopeQs = ({ journalId, includeHidden }: InsightsScope) =>
+  journalQs(journalId) + (includeHidden ? '&includeHidden=true' : '')
+
+export function useInsightsMonth(month: string, scope: InsightsScope, enabled = true) {
   return useQuery({
     enabled,
-    queryKey: [...keys.insights, 'month', month, journalId ?? null],
+    queryKey: [...keys.insights, 'month', month, scopeQs(scope)],
     queryFn: () =>
-      api(`/insights/month?month=${month}${journalQs(journalId)}`, { schema: InsightsMonthSchema }),
+      api(`/insights/month?month=${month}${scopeQs(scope)}`, { schema: InsightsMonthSchema }),
     retry: false,
   })
 }
@@ -312,11 +320,11 @@ export function useOnThisDay(date: string) {
   })
 }
 
-export function useInsightsDay(date: string | null, journalId?: string) {
+export function useInsightsDay(date: string | null, scope: InsightsScope) {
   return useQuery({
-    queryKey: [...keys.insights, 'day', date, journalId ?? null],
+    queryKey: [...keys.insights, 'day', date, scopeQs(scope)],
     queryFn: () =>
-      api(`/insights/day?date=${date}${journalQs(journalId)}`, { schema: InsightsDaySchema }),
+      api(`/insights/day?date=${date}${scopeQs(scope)}`, { schema: InsightsDaySchema }),
     enabled: date !== null,
     retry: false,
   })

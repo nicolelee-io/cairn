@@ -114,7 +114,14 @@ export async function importDayOne(opts: ImportOptions): Promise<ImportReport> {
     let journal =
       existing ??
       repos.journals.create(
-        { name, color: extras?.color, icon: extras?.icon, description: extras?.description },
+        {
+          name,
+          color: extras?.color,
+          icon: extras?.icon,
+          description: extras?.description,
+          hideFromAll: extras?.hideFromAll,
+          autoLocation: extras?.autoLocation,
+        },
         now,
       )
     if (!existing && extras) {

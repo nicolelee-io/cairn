@@ -13,6 +13,8 @@ export interface JournalInput {
   color?: string | null
   icon?: string | null
   description?: string | null
+  hideFromAll?: boolean
+  autoLocation?: boolean | null
 }
 
 /** Every query here is filtered by `userId` and excludes tombstones. */
@@ -128,6 +130,8 @@ export function journalRepo(db: Db, userId: string) {
           color: input.color ?? null,
           icon: input.icon ?? null,
           description: input.description ?? null,
+          hideFromAll: input.hideFromAll ?? false,
+          autoLocation: input.autoLocation ?? null,
           createdAt: now,
           updatedAt: now,
           rev: nextRev(tx, userId),
@@ -144,6 +148,8 @@ export function journalRepo(db: Db, userId: string) {
         color?: string | null
         icon?: string | null
         description?: string | null
+        hideFromAll?: boolean
+        autoLocation?: boolean | null
         archived?: boolean
         sortOrder?: number
       },
@@ -155,6 +161,8 @@ export function journalRepo(db: Db, userId: string) {
         if (patch.color !== undefined) set.color = patch.color
         if (patch.icon !== undefined) set.icon = patch.icon
         if (patch.description !== undefined) set.description = patch.description
+        if (patch.hideFromAll !== undefined) set.hideFromAll = patch.hideFromAll
+        if (patch.autoLocation !== undefined) set.autoLocation = patch.autoLocation
         if (patch.sortOrder !== undefined) set.sortOrder = patch.sortOrder
         if (patch.archived !== undefined) set.archivedAt = patch.archived ? now : null
         const existing = tx.select({ id: journals.id }).from(journals).where(mine(id)).get()

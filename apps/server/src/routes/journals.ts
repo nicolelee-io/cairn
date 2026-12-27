@@ -4,6 +4,7 @@ import {
   ReorderJournalsSchema,
   UpdateJournalSchema,
   type Journal,
+  type SyncJournal,
 } from '@cairn/shared'
 import type { AuthEnv } from '../auth/middleware.ts'
 import type { Db } from '../db/index.ts'
@@ -11,16 +12,23 @@ import type { journals } from '../db/schema.ts'
 import { IdTakenError } from '../repo/entries.ts'
 import { badRequest, notFound, parseBody, reposFor } from './util.ts'
 
-export const toJournal = (j: typeof journals.$inferSelect, entryCount: number): Journal => ({
+/** A journal as the sync feed sends it (no entry count: the device counts its own copy). */
+export const toSyncJournal = (j: typeof journals.$inferSelect): SyncJournal => ({
   id: j.id,
   name: j.name,
   color: j.color,
   icon: j.icon,
   description: j.description,
   archivedAt: j.archivedAt,
+  hideFromAll: j.hideFromAll,
+  autoLocation: j.autoLocation,
   sortOrder: j.sortOrder,
   createdAt: j.createdAt,
   rev: j.rev,
+})
+
+export const toJournal = (j: typeof journals.$inferSelect, entryCount: number): Journal => ({
+  ...toSyncJournal(j),
   entryCount,
 })
 

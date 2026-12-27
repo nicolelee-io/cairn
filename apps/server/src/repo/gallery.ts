@@ -3,6 +3,7 @@ import { ATTACHMENT_KINDS, encodeCursor, type MediaItem, type MediaKind } from '
 import type { Db } from '../db/index.ts'
 import { attachments, entries, journals, photos } from '../db/schema.ts'
 import { parseCursor } from './cursor.ts'
+import { journalScope } from './journalScope.ts'
 
 /**
  * The Media view's feed: photos and files that belong to a live entry, newest entry first. Photos
@@ -26,11 +27,10 @@ export function galleryRepo(db: Db, userId: string) {
       const after = parseCursor(cursor)
       const want = (k: MediaKind) => !kinds || kinds.includes(k)
 
-      // Archived journals are left out unless one is named, like the timeline.
       const inScope = and(
         eq(entries.userId, userId),
         isNull(entries.deletedAt),
-        journalId ? eq(entries.journalId, journalId) : isNull(journals.archivedAt),
+        journalScope(journalId),
       )
       // Past the cursor: an older entry, or the same time with a smaller media id.
       const pastCursor = (mediaId: AnyColumn) =>

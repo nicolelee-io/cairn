@@ -9,6 +9,8 @@ const j = (id: string, sortOrder: number, extra: Partial<Journal> = {}): Journal
   icon: null,
   description: null,
   archivedAt: null,
+  hideFromAll: false,
+  autoLocation: null,
   sortOrder,
   createdAt: 0,
   rev: 1,

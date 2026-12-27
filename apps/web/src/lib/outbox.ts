@@ -59,7 +59,14 @@ export const kindOf = (row: OutboxRow): OutboxKind => row.kind ?? 'entry'
 const journalIdOf = (row: OutboxRow) => row.entryId.slice('journal:'.length)
 
 /** The fields a journal create takes; anything else folded into one rides in `after`. */
-const CREATE_JOURNAL_FIELDS = ['name', 'color', 'icon', 'description'] as const
+const CREATE_JOURNAL_FIELDS = [
+  'name',
+  'color',
+  'icon',
+  'description',
+  'hideFromAll',
+  'autoLocation',
+] as const
 
 /** Merges an entry PATCH into a waiting entry PATCH: first `baseRev`, later values, union of removed media. */
 function mergeEntryPatch(prev: OutboxItem, item: OutboxItem): OutboxItem {
@@ -144,7 +151,7 @@ function mergeInto(
     if (prev.method === 'PATCH' && item.method === 'PATCH')
       return keep({ ...item, body: { ...prev.body, ...item.body }, queuedAt: prev.queuedAt })
     if (prev.method === 'POST' && item.method === 'PATCH') {
-      // A create takes name, colour, icon and description; archive and order follow as a PATCH.
+      // A create takes these fields; archive and order follow as a PATCH.
       const create: Record<string, unknown> = {}
       const rest: Record<string, unknown> = {}
       for (const [k, v] of Object.entries(item.body))
@@ -469,8 +476,9 @@ export async function withPendingJournals(userId: string | null, data: unknown):
   const byId = new Map((data as Journal[]).map((j) => [j.id, { ...j }]))
   const apply = (j: Journal, body: Body, at: number): Journal => {
     const next = { ...j }
-    for (const k of ['name', 'color', 'icon', 'description'] as const)
+    for (const k of ['name', 'color', 'icon', 'description', 'autoLocation'] as const)
       if (k in body) (next as Record<string, unknown>)[k] = body[k] ?? null
+    if (typeof body.hideFromAll === 'boolean') next.hideFromAll = body.hideFromAll
     if (typeof body.archived === 'boolean') next.archivedAt = body.archived ? at : null
     if (typeof body.sortOrder === 'number') next.sortOrder = body.sortOrder
     return next
@@ -488,6 +496,8 @@ export async function withPendingJournals(userId: string | null, data: unknown):
           icon: null,
           description: null,
           archivedAt: null,
+          hideFromAll: false,
+          autoLocation: null,
           sortOrder: top + 1,
           createdAt: w.queuedAt,
           rev: 0,
@@ -629,9 +639,10 @@ function cardFromCreate(item: OutboxItem): TimelineItem {
   }
 }
 
-/** A card with a waiting edit laid over it (text, flags, place, weather). Its date and sort order stay. */
+/** A card with a waiting edit laid over it (journal, text, flags, place, weather). Its date and sort order stay. */
 function patchCard(card: TimelineItem, body: Body): TimelineItem {
   const next = { ...card }
+  if (typeof body.journalId === 'string') next.journalId = body.journalId
   if (typeof body.bodyMd === 'string') Object.assign(next, summarize(body.bodyMd))
   for (const k of ['starred', 'pinned', 'allDay'] as const)
     if (typeof body[k] === 'boolean') next[k] = body[k]
@@ -643,6 +654,20 @@ function patchCard(card: TimelineItem, body: Body): TimelineItem {
     next.weather = w ? { condition: w.condition, tempC: w.tempC } : null
   }
   return next
+}
+
+/**
+ * The journals left out of All Entries. Read from the local copy, or with nothing kept on this device
+ * from the journal list the service worker still has; not for long, since a list is waiting on it.
+ * Waiting changes are laid over whichever it was, even none: a journal made offline is only there.
+ */
+async function hiddenJournals(userId: string): Promise<Set<string>> {
+  const local = await localDb(userId).journals.toArray()
+  const known = local.length
+    ? local
+    : await api('/journals', { schema: z.array(JournalSchema), timeoutMs: 5000 }).catch(() => [])
+  const list = await withPendingJournals(userId, known)
+  return new Set((list as Journal[]).filter((j) => j.hideFromAll).map((j) => j.id))
 }
 
 /**
@@ -668,16 +693,19 @@ export async function withPendingCards(
   const deletedJournals = new Set(
     waiting.filter((w) => kindOf(w) === 'delete-journal').map(journalIdOf),
   )
-  const gone = (c: TimelineItem) => deletedEntries.has(c.id) || deletedJournals.has(c.journalId)
+  const q = new URL(path, 'http://x').searchParams
+  const journalId = q.get('journalId')
+  const hidden = journalId ? new Set<string>() : await hiddenJournals(userId)
+  const gone = (c: TimelineItem) =>
+    deletedEntries.has(c.id) || deletedJournals.has(c.journalId) || hidden.has(c.journalId)
   const entries = waiting.filter((w) => kindOf(w) === 'entry')
   const edits = new Map(entries.filter((w) => w.method === 'PATCH').map((w) => [w.entryId, w.body]))
   let items = page.items
-    .filter((c) => !gone(c))
     .map((c) => (edits.has(c.id) ? patchCard(c, edits.get(c.id)!) : c))
+    // After the edits: a waiting move can take an entry out of this list.
+    .filter((c) => !gone(c) && (!journalId || c.journalId === journalId))
 
-  const q = new URL(path, 'http://x').searchParams
   if (!q.get('cursor')) {
-    const journalId = q.get('journalId')
     const have = new Set(items.map((i) => i.id))
     const oldest = items.at(-1)?.createdAt
     const created = entries

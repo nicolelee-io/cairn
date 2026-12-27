@@ -32,6 +32,7 @@ export function Select({
   onChange,
   label,
   above = false,
+  inDialog = false,
   onDone,
   className,
 }: {
@@ -42,6 +43,11 @@ export function Select({
   label: string
   /** Open the list upward (for a select near the bottom of the screen). */
   above?: boolean
+  /**
+   * At the right edge of a dialog: the list lines up with that edge (a wider one would scroll the
+   * dialog sideways), and both are a shade up from the dialog, which has the pill's usual colour.
+   */
+  inDialog?: boolean
   /** After a pick or Esc made with the keyboard (the editor hands focus back to the text). */
   onDone?: () => void
   className?: string
@@ -122,7 +128,10 @@ export function Select({
         aria-controls={open ? listId : undefined}
         onClick={() => (open ? setOpen(false) : openList())}
         onKeyDown={onKeyDown}
-        className="state-layer flex h-10 max-w-full cursor-pointer items-center gap-2 rounded-full bg-surface-container-high pr-2 pl-3 text-left text-sm"
+        className={cn(
+          'state-layer flex h-10 max-w-full cursor-pointer items-center gap-2 rounded-full pr-2 pl-3 text-left text-sm',
+          inDialog ? 'bg-surface-container-highest' : 'bg-surface-container-high',
+        )}
       >
         {current?.dot !== undefined && <JournalDot color={current.dot} />}
         <OptionText option={current} />
@@ -138,7 +147,8 @@ export function Select({
           role="listbox"
           aria-label={label}
           className={cn(
-            'absolute left-0 z-40 max-h-64 min-w-full overflow-y-auto rounded-lg bg-surface-container-high py-1 shadow-md',
+            'absolute z-40 max-h-64 min-w-full overflow-y-auto rounded-lg py-1 shadow-md',
+            inDialog ? 'right-0 bg-surface-container-highest' : 'left-0 bg-surface-container-high',
             above ? 'bottom-full mb-1' : 'top-full mt-1',
           )}
         >

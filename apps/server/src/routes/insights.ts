@@ -18,7 +18,13 @@ export function insightRoutes(db: Db) {
   r.get('/month', (c) => {
     const month = MonthKeySchema.safeParse(c.req.query('month'))
     if (!month.success) return badRequest(c)
-    return c.json(reposFor(db, c).insights.month(month.data, c.req.query('journalId') || undefined))
+    return c.json(
+      reposFor(db, c).insights.month(
+        month.data,
+        c.req.query('journalId') || undefined,
+        c.req.query('includeHidden') === 'true',
+      ),
+    )
   })
 
   r.get('/first-month', (c) => {
@@ -47,7 +53,13 @@ export function insightRoutes(db: Db) {
   r.get('/day', (c) => {
     const date = DayKeySchema.safeParse(c.req.query('date'))
     if (!date.success) return badRequest(c)
-    return c.json(reposFor(db, c).insights.day(date.data, c.req.query('journalId') || undefined))
+    return c.json(
+      reposFor(db, c).insights.day(
+        date.data,
+        c.req.query('journalId') || undefined,
+        c.req.query('includeHidden') === 'true',
+      ),
+    )
   })
 
   r.get('/on-this-day', (c) => {

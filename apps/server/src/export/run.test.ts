@@ -368,6 +368,8 @@ describe('restoring from the export', () => {
       name: 'Trips/2026: ✨ "best" of',
       color: '#a8654f',
       description: 'Where we went',
+      hideFromAll: true,
+      autoLocation: false,
     })
     repos.journals.update(journal.id, { sortOrder: 7 })
     const sample = readdirSync(join(dataDir, 'photos', userId, 'originals'))[0]!
@@ -433,7 +435,13 @@ describe('restoring from the export', () => {
     const restored = b.journals
       .list({ includeArchived: true })
       .find((j) => j.name === journal.name)!
-    expect(restored).toMatchObject({ color: '#a8654f', description: 'Where we went', sortOrder: 7 })
+    expect(restored).toMatchObject({
+      color: '#a8654f',
+      description: 'Where we went',
+      sortOrder: 7,
+      hideFromAll: true,
+      autoLocation: false,
+    })
     expect(restored.archivedAt).not.toBeNull()
 
     const got = b.entries.detail(

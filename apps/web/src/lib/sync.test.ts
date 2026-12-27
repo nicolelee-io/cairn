@@ -41,6 +41,8 @@ const journal = (id: string) => ({
   icon: null,
   description: null,
   archivedAt: null,
+  hideFromAll: false,
+  autoLocation: null,
   sortOrder: 0,
   createdAt: 1,
   rev: 1,

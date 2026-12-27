@@ -262,7 +262,7 @@ function MoodCalendar({ today }: { today: string }) {
   const [selected, setSelected] = useState<string | null>(null)
   const [keyOpen, setKeyOpen] = useState(false)
   const key = `${shown.year}-${pad(shown.month)}`
-  const month = useInsightsMonth(key)
+  const month = useInsightsMonth(key, { includeHidden: true })
   const { label, weeks, weekdays } = monthGrid(shown.year, shown.month, useWeekStart())
   const atCurrent = key >= today.slice(0, 7)
   const step = (by: number) => {
@@ -425,6 +425,7 @@ function MoodCalendar({ today }: { today: string }) {
         {selected && (
           <DayEntries
             day={selected}
+            includeHidden
             onOpen={wide ? (item) => popup.open(item.id, item) : undefined}
           />
         )}

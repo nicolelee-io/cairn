@@ -7,7 +7,14 @@ import { sendOrQueueWrite } from './outbox.ts'
 // phase 3). Each resolves once the change is made or queued; the caller then refreshes the journal
 // list, where `withPendingJournals` (outbox.ts) lays the waiting changes over whatever it reads.
 
-type Fields = { name: string; color: string | null; icon: string | null; description: string }
+type Fields = {
+  name: string
+  color: string | null
+  icon: string | null
+  description: string
+  hideFromAll: boolean
+  autoLocation: boolean | null
+}
 
 /** Creates a journal under a fresh client id (a replayed create with the same id is harmless). */
 export async function createJournal(userId: string | undefined, fields: Fields): Promise<void> {

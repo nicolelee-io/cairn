@@ -66,7 +66,7 @@ More screenshots and a tour: **[nicolelee.io/cairn](https://nicolelee.io/cairn)*
 
 **Reading and finding**
 
-- Journals with colours and icons; a timeline beside the reader on wide screens.
+- Journals with colours and icons, each optionally left out of the combined list; a timeline beside the reader on wide screens.
 - Calendar, media grid and map views, and full-text search with filters.
 - Insights: streaks, a mood calendar and On this day.
 - Keyboard shortcuts and a command palette on a computer; gestures on a phone. Settings > Tips &

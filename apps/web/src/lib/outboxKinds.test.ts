@@ -77,7 +77,7 @@ const delEntry = (id: string): OutboxItem =>
     method: 'DELETE',
     path: `/entries/${id}`,
   })
-const jPost = (id: string, body = { name: 'New' }): OutboxItem =>
+const jPost = (id: string, body: Record<string, unknown> = { name: 'New' }): OutboxItem =>
   row({
     entryId: outboxKey('journal', id),
     kind: 'journal',
@@ -424,6 +424,71 @@ describe('withPendingJournals', () => {
     await enqueue('u1', order(['n', 'b', 'a']))
     const ordered = (await withPendingJournals('u1', server)) as ReturnType<typeof j>[]
     expect(ordered.map((x) => x.id)).toEqual(['n', 'b', 'a'])
+  })
+})
+
+describe('entries written offline into a journal hidden from All Entries', () => {
+  it('join the journal’s own list but not All Entries, a waiting change of the setting included', async () => {
+    const { withPendingCards } = await import('./outbox.ts')
+    const { localDb } = await import('./localDb.ts')
+    const row = {
+      id: 'h',
+      name: 'h',
+      color: null,
+      icon: null,
+      description: null,
+      archivedAt: null,
+      hideFromAll: true,
+      autoLocation: null,
+      sortOrder: 0,
+      createdAt: 0,
+      rev: 1,
+    }
+    await localDb('u1').journals.bulkPut([row, { ...row, id: 'a', hideFromAll: false }])
+    await enqueue('u1', entryPost('e1', 'h'))
+    await enqueue('u1', entryPost('e2', 'a'))
+    const list = async (path: string) =>
+      (
+        (await withPendingCards('u1', path, { items: [], nextCursor: null })) as {
+          items: { id: string }[]
+        }
+      ).items.map((i) => i.id)
+    expect(await list('/entries')).toEqual(['e2'])
+    expect(await list('/entries?journalId=h')).toEqual(['e1'])
+    await enqueue('u1', jPatch('a', { hideFromAll: true }))
+    expect(await list('/entries')).toEqual([])
+  })
+
+  it('knows a hidden journal made offline when no journal list can be read at all', async () => {
+    const { withPendingCards } = await import('./outbox.ts')
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')))
+    await enqueue('u1', jPost('n', { name: 'New', hideFromAll: true }))
+    await enqueue('u1', entryPost('e1', 'n'))
+    await enqueue('u1', entryPost('e2', 'a'))
+    const page = (await withPendingCards('u1', '/entries', { items: [], nextCursor: null })) as {
+      items: { id: string }[]
+    }
+    expect(page.items.map((i) => i.id)).toEqual(['e2'])
+  })
+
+  it('follow a waiting move: out of the old journal, and out of All Entries if the new one is hidden', async () => {
+    const { withPendingCards } = await import('./outbox.ts')
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')))
+    await enqueue('u1', jPost('n', { name: 'New', hideFromAll: true }))
+    await enqueue('u1', entryPatch('e1', { journalId: 'n' }))
+    await enqueue('u1', entryPatch('e2', { journalId: 'b' }))
+    const cards = {
+      items: ['e1', 'e2', 'e3'].map((id) => ({ id, journalId: 'a', createdAt: 1 })),
+      nextCursor: null,
+    }
+    const list = async (path: string) =>
+      (
+        (await withPendingCards('u1', path, cards)) as {
+          items: { id: string; journalId: string }[]
+        }
+      ).items.map((i) => `${i.id}:${i.journalId}`)
+    expect((await list('/entries')).sort()).toEqual(['e2:b', 'e3:a'])
+    expect(await list('/entries?journalId=a')).toEqual(['e3:a'])
   })
 })
 

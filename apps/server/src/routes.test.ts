@@ -87,6 +87,30 @@ describe('auth', () => {
 })
 
 describe('journals', () => {
+  it('keeps the All Entries and location settings, null following the account', async () => {
+    const id = await newJournal(a, 'Quiet')
+    const read = async () =>
+      ((await json(await a('GET', '/api/journals'))) as unknown as { id: string }[]).find(
+        (j) => j.id === id,
+      )
+    expect(await read()).toMatchObject({ hideFromAll: false, autoLocation: null })
+    await a('PATCH', `/api/journals/${id}`, { hideFromAll: true, autoLocation: false })
+    expect(await read()).toMatchObject({ hideFromAll: true, autoLocation: false })
+    await a('PATCH', `/api/journals/${id}`, { name: 'Quieter' })
+    expect(await read()).toMatchObject({ hideFromAll: true, autoLocation: false })
+    await a('PATCH', `/api/journals/${id}`, { autoLocation: null })
+    expect(await read()).toMatchObject({ hideFromAll: true, autoLocation: null })
+
+    // The calendar leaves it out; Insights asks for it.
+    const at = Date.parse('2024-02-03T12:00:00Z')
+    await newEntry(a, id, { bodyMd: 'x', createdAt: at, timezone: 'UTC' })
+    const days = async (qs: string) =>
+      ((await json(await a('GET', `/api/insights/month?month=2024-02${qs}`))).days as unknown[])
+        .length
+    expect(await days('')).toBe(0)
+    expect(await days('&includeHidden=true')).toBe(1)
+  })
+
   it('creates, renames, recolors, archives, unarchives and lists', async () => {
     const id = await newJournal(a, 'Travel')
     let res = await a('PATCH', `/api/journals/${id}`, { name: 'Trips', color: '#7B7B45' })

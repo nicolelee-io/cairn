@@ -9,7 +9,10 @@ import { Button } from './ui/button.tsx'
 import { JournalDeleteDialog, JournalExportDialog } from './JournalConfirmDialogs.tsx'
 import { ConfirmDialog, Dialog, DialogActions } from './ui/dialog.tsx'
 import { Input } from './ui/input.tsx'
+import { Select } from './ui/select.tsx'
 import { Switch } from './ui/switch.tsx'
+import { Textarea } from './ui/textarea.tsx'
+import { autofocusWithMouse } from '../lib/pointer.ts'
 import { useOfflineControls } from '../lib/useOfflineControls.ts'
 import { createJournal, updateJournal } from '../lib/journalWrites.ts'
 import { ApiError } from '../lib/api.ts'
@@ -43,17 +46,21 @@ export function JournalDialog({
   const [icon, setIcon] = useState<string | null>(journal?.icon ?? null)
   const [pickingIcon, setPickingIcon] = useState(false)
   const [description, setDescription] = useState(journal?.description ?? '')
+  const [hideFromAll, setHideFromAll] = useState(journal?.hideFromAll ?? false)
+  const [autoLocation, setAutoLocation] = useState(journal?.autoLocation ?? null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [confirmingDiscard, setConfirmingDiscard] = useState(false)
   // What the form opened with, to tell unsaved edits from none (the colour of a new journal is
   // preselected, so it counts as the start, not as an edit).
-  const [initial] = useState({ name, color, icon, description })
+  const [initial] = useState({ name, color, icon, description, hideFromAll, autoLocation })
   const dirty =
     name !== initial.name ||
     color !== initial.color ||
     icon !== initial.icon ||
-    description !== initial.description
+    description !== initial.description ||
+    hideFromAll !== initial.hideFromAll ||
+    autoLocation !== initial.autoLocation
   // Esc and a click outside are easy to do by accident; Cancel is deliberate and closes at once.
   const dismiss = () => (dirty ? setConfirmingDiscard(true) : onClose())
 
@@ -69,10 +76,10 @@ export function JournalDialog({
 
   // Offline these wait in the outbox and the journal list shows them meanwhile (lib/journalWrites.ts).
   const save = useMutation({
-    mutationFn: () =>
-      journal
-        ? updateJournal(me?.id, journal.id, { name, color, icon, description })
-        : createJournal(me?.id, { name, color, icon, description }),
+    mutationFn: () => {
+      const fields = { name, color, icon, description, hideFromAll, autoLocation }
+      return journal ? updateJournal(me?.id, journal.id, fields) : createJournal(me?.id, fields)
+    },
     onSuccess: done,
   })
   const archive = useMutation({
@@ -122,7 +129,7 @@ export function JournalDialog({
               placeholder="Name"
               value={name}
               maxLength={100}
-              autoFocus={!journal}
+              data-autofocus={journal ? undefined : autofocusWithMouse()}
               onChange={(e) => setName(e.target.value)}
             />
           </div>
@@ -161,14 +168,13 @@ export function JournalDialog({
             </div>
           )}
 
-          <textarea
+          <Textarea
             aria-label="Description"
             placeholder="Description (optional)"
             value={description}
             maxLength={1000}
             rows={3}
             onChange={(e) => setDescription(e.target.value)}
-            className="w-full resize-y rounded-sm border border-input bg-transparent px-4 py-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
           />
 
           <div
@@ -192,6 +198,47 @@ export function JournalDialog({
                 {color === c && <Icon name="check" className="size-5" />}
               </button>
             ))}
+          </div>
+
+          <div className="flex items-center gap-4">
+            <div className="min-w-0 flex-1">
+              <p>Show in All Entries</p>
+              <p className="text-sm text-on-surface-variant">
+                {hideFromAll
+                  ? 'Left out of All Entries and On this day. Search and Insights still include it.'
+                  : 'Its entries appear there with your other journals.'}
+              </p>
+            </div>
+            <Switch
+              checked={!hideFromAll}
+              label="Show in All Entries"
+              onChange={(on) => setHideFromAll(!on)}
+            />
+          </div>
+
+          <div className="flex items-center gap-4">
+            <div className="min-w-0 flex-1">
+              <p>Add location and weather to new entries</p>
+              <p className="text-sm text-on-surface-variant">
+                {autoLocation === null
+                  ? `Follows your account setting, which is ${me?.autoLocation ? 'on' : 'off'}.`
+                  : `Always ${autoLocation ? 'on' : 'off'} for this journal.`}
+              </p>
+            </div>
+            <Select
+              label="Add location and weather to new entries"
+              options={[
+                { value: 'default', label: 'Default' },
+                { value: 'on', label: 'On' },
+                { value: 'off', label: 'Off' },
+              ]}
+              value={autoLocation === null ? 'default' : autoLocation ? 'on' : 'off'}
+              onChange={(v) => setAutoLocation(v === 'default' ? null : v === 'on')}
+              // Opens upward: in a new journal's dialog it is just above the bottom.
+              above
+              inDialog
+              className="shrink-0"
+            />
           </div>
 
           {error && (

@@ -24,6 +24,7 @@ import { removeMedia, syncEntryMedia } from './media.ts'
 import { indexEntry, removeFromIndex } from '../search/index.ts'
 import type { NewWeather } from './imports.ts'
 import { replayOrFree } from './clientId.ts'
+import { journalScope } from './journalScope.ts'
 import { nextRev } from './rev.ts'
 import { findTagId, writeEntryTags } from './tags.ts'
 
@@ -307,8 +308,8 @@ export function entryRepo(db: Db, userId: string) {
     },
 
     /**
-     * Every entry with a place, for the map, with the same journal rules as the timeline: archived
-     * journals are left out unless `includeArchived` or `journalId` names one.
+     * Every entry with a place, for the map, with the same journal rules as the timeline
+     * (`journalScope`): `includeArchived` adds archived journals, `journalId` names one.
      */
     mapPoints({
       journalId,
@@ -322,8 +323,7 @@ export function entryRepo(db: Db, userId: string) {
       const scope = and(
         eq(entries.userId, userId),
         isNull(entries.deletedAt),
-        journalId ? eq(entries.journalId, journalId) : undefined,
-        journalId || includeArchived ? undefined : isNull(journals.archivedAt),
+        journalScope(journalId, { includeArchived }),
       )
       const total =
         db
@@ -382,8 +382,8 @@ export function entryRepo(db: Db, userId: string) {
     },
 
     /**
-     * Timeline cards, pinned first, then newest first. Archived journals are left out unless `includeArchived`, or
-     * unless `journalId` names one explicitly (browsing the Archived section).
+     * Timeline cards, pinned first, then newest first. Archived and hidden journals are left out
+     * unless `journalId` names one (`journalScope`); `includeArchived` adds the archived ones.
      */
     timeline({
       journalId,
@@ -428,8 +428,7 @@ export function entryRepo(db: Db, userId: string) {
           and(
             eq(entries.userId, userId),
             isNull(entries.deletedAt),
-            journalId ? eq(entries.journalId, journalId) : undefined,
-            journalId || includeArchived ? undefined : isNull(journals.archivedAt),
+            journalScope(journalId, { includeArchived }),
             tagged,
             after
               ? after.pinned

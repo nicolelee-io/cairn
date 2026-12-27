@@ -41,6 +41,8 @@ async function seed() {
     icon: null,
     description: null,
     archivedAt,
+    hideFromAll: false,
+    autoLocation: null,
     sortOrder: 0,
     createdAt: 1,
     rev: 1,
@@ -147,6 +149,35 @@ describe('localRead', () => {
       'e5',
     ])
     expect(ids(await localRead(U, '/entries?journalId=old', false))).toEqual(['e4'])
+  })
+
+  it('leaves a journal hidden from All Entries out of the list, not out of search', async () => {
+    await localDb(U).journals.update('a', { hideFromAll: true })
+    expect(ids(await localRead(U, '/entries?includeArchived=true', false))).toEqual(['e4'])
+    expect(ids(await localRead(U, '/entries?journalId=a', false))).toHaveLength(4)
+    expect(ids(await localRead(U, '/search?q=title', false))).toContain('e1')
+  })
+
+  it('follows a waiting change of what a journal shows: shown again, unarchived, hidden', async () => {
+    const change = (id: string, body: Record<string, unknown>) =>
+      enqueue(U, {
+        entryId: `journal:${id}`,
+        target: 'journal',
+        kind: 'journal',
+        method: 'PATCH',
+        path: `/journals/${id}`,
+        body,
+        queuedAt: 1,
+        draft: null,
+      })
+    await localDb(U).journals.update('a', { hideFromAll: true })
+    expect(ids(await localRead(U, '/entries', false))).toEqual([])
+    await change('a', { hideFromAll: false })
+    expect(ids(await localRead(U, '/entries', false))).toHaveLength(4)
+    await change('old', { archived: false })
+    expect(ids(await localRead(U, '/entries', false))).toContain('e4')
+    await change('old', { hideFromAll: true })
+    expect(ids(await localRead(U, '/entries', false))).not.toContain('e4')
   })
 
   it('builds cards like the server: title, excerpt, photos, attachments, place', async () => {

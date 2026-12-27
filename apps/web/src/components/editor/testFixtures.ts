@@ -7,6 +7,8 @@ export const journal = (id: string): Journal => ({
   icon: null,
   description: null,
   archivedAt: null,
+  hideFromAll: false,
+  autoLocation: null,
   sortOrder: 0,
   createdAt: 0,
   rev: 1,

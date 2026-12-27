@@ -16,18 +16,21 @@ export const dayTitle = (day: string) =>
 export function DayEntries({
   day,
   journalId,
+  includeHidden,
   base = '',
   onOpen,
 }: {
   day: string
   /** Only this journal's entries (the Entries calendar); omit for all. */
   journalId?: string
+  /** Also journals hidden from All Entries (Insights). */
+  includeHidden?: boolean
   /** The list's own path, so an entry opens beside the list it came from. */
   base?: string
   /** Open an entry in a popup instead of navigating to it. */
   onOpen?: (item: TimelineItem) => void
 }) {
-  const { data, isError } = useInsightsDay(day, journalId)
+  const { data, isError } = useInsightsDay(day, { journalId, includeHidden })
   const journals = useJournals().data
   return (
     <div className="flex flex-col gap-2">

@@ -64,6 +64,16 @@ export const JournalSchema = z.object({
     .nullish()
     .transform((d) => d ?? null),
   archivedAt: z.number().nullable(),
+  /** Left out of All Entries (every view of it) and On this day; still searched and counted in Insights. Absent in offline copies made before it existed. */
+  hideFromAll: z
+    .boolean()
+    .nullish()
+    .transform((h) => h ?? false),
+  /** Overrides the account's "add location to new entries" here; null follows the account. Absent in offline copies made before it existed. */
+  autoLocation: z
+    .boolean()
+    .nullish()
+    .transform((a) => a ?? null),
   sortOrder: z.number(),
   createdAt: z.number(),
   rev: z.number(),
@@ -78,6 +88,8 @@ export const CreateJournalSchema = z.object({
   color: Color.nullish(),
   icon: JournalIcon.nullish(),
   description: JournalDescription.nullish(),
+  hideFromAll: z.boolean().optional(),
+  autoLocation: z.boolean().nullish(),
 })
 export type CreateJournal = z.infer<typeof CreateJournalSchema>
 
@@ -86,6 +98,8 @@ export const UpdateJournalSchema = z.object({
   color: Color.nullable().optional(),
   icon: JournalIcon.nullable().optional(),
   description: JournalDescription.nullable().optional(),
+  hideFromAll: z.boolean().optional(),
+  autoLocation: z.boolean().nullable().optional(),
   archived: z.boolean().optional(),
   sortOrder: z.number().int().optional(),
 })

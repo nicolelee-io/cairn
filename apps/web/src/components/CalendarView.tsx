@@ -193,7 +193,7 @@ function MonthBlock({
     io.observe(el)
     return () => io.disconnect()
   }, [near])
-  const data = useInsightsMonth(month, journalId, near)
+  const data = useInsightsMonth(month, { journalId }, near)
   const days = new Map(data.data?.days.map((d) => [d.day, d]))
 
   return (
@@ -274,7 +274,7 @@ function DayCell({
 }) {
   const navigate = useNavigate()
   const [wanted, setWanted] = useState(false)
-  const items = useInsightsDay(wanted ? dayStr : null, journalId).data?.items
+  const items = useInsightsDay(wanted ? dayStr : null, { journalId }).data?.items
   const only = d.entryId ? items?.find((i) => i.id === d.entryId) : undefined
   const entryPath = (id: string) => `${base}/entry/${id}`
   const open = (id: string) => void navigate(entryPath(id), { replace })

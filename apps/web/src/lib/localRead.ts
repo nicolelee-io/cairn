@@ -96,6 +96,23 @@ async function cardsOf(db: LocalDb, page: LocalEntry[]): Promise<TimelineItem[]>
   })
 }
 
+/** The kept journals with waiting changes to whether All Entries shows them (hidden, archived). */
+async function journalsAsLeft(db: LocalDb) {
+  const waiting = new Map(
+    (await db.outbox.toArray())
+      .filter((w) => w.kind === 'journal')
+      .map((w) => [w.entryId, { ...w.body, ...w.after }]),
+  )
+  return (await db.journals.toArray()).map((j) => {
+    const { hideFromAll, archived } = waiting.get(outboxKey('journal', j.id)) ?? {}
+    return {
+      id: j.id,
+      hideFromAll: typeof hideFromAll === 'boolean' ? hideFromAll : j.hideFromAll,
+      archived: typeof archived === 'boolean' ? archived : !!j.archivedAt,
+    }
+  })
+}
+
 /** Timeline cards from the local copy; only journals kept on this device have any. */
 async function timeline(
   db: LocalDb,
@@ -117,14 +134,16 @@ async function timeline(
     return waiting ? { items: [], nextCursor: null } : undefined
   }
   if (kept.size === 0) return undefined
-  const archived = new Set(
-    (await db.journals.toArray()).filter((j) => j.archivedAt).map((j) => j.id),
+  // All Entries' rule, as on the server (repo/journalScope.ts there).
+  const leftOut = new Set(
+    (await journalsAsLeft(db))
+      .filter((j) => j.hideFromAll || (j.archived && !includeArchived))
+      .map((j) => j.id),
   )
 
   const inScope = (e: LocalEntry) =>
     kept.has(e.journalId) &&
-    (!journalId || e.journalId === journalId) &&
-    (!!journalId || includeArchived || !archived.has(e.journalId)) &&
+    (journalId ? e.journalId === journalId : !leftOut.has(e.journalId)) &&
     (!tag || e.tags.some((t) => tagKey(t) === tag))
   const olderThan = (e: LocalEntry) =>
     !after || e.createdAt < after.createdAt || (e.createdAt === after.createdAt && e.id < after.id)

@@ -7,6 +7,16 @@ a minor release can include a database migration, a major one needs you to act w
 
 ## [Unreleased]
 
+This release contains a database migration, which runs by itself on startup after taking a snapshot.
+
+### Added
+
+- A journal can stay out of All Entries: turn off "Show in All Entries" when editing it. Its entries
+  leave All Entries (list, calendar, media, map and details) and On this day, and stay in the
+  journal itself, Search and Insights.
+- A journal can have its own setting for adding location and weather to new entries (on, off, or the
+  same as your account).
+
 ### Changed
 
 - A photo or file being uploaded says "Processing…" once everything is sent, instead of sitting at

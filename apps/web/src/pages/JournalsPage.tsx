@@ -95,6 +95,12 @@ export function JournalsPage() {
             Default
           </span>
         )}
+        {j.hideFromAll && !j.archivedAt && (
+          <span title="Not in All Entries" className="grid shrink-0 text-on-surface-variant">
+            <Icon name="visibility_off" className="size-5" />
+            <span className="sr-only">Not in All Entries</span>
+          </span>
+        )}
         <span className="text-sm text-on-surface-variant">{j.entryCount}</span>
       </button>
       <TopLink

@@ -1,5 +1,5 @@
 import { expect, test } from './helpers/test.ts'
-import { openNav } from './helpers/ui.ts'
+import { entriesPane, openNav } from './helpers/ui.ts'
 import { goOffline, goOnline, serverUnreachable } from './helpers/offline.ts'
 
 test('create a journal; it shows in the nav', async ({ page, api }, info) => {
@@ -65,6 +65,90 @@ test('closing the journal dialog with unsaved edits asks first', async ({ page, 
   await ask.getByRole('button', { name: 'Discard' }).click()
   await expect(dialog).toBeHidden()
   expect((await api.listJournals()).find((j) => j.id === journal.id)?.name).toBe(journal.name)
+})
+
+test('a journal can stay out of All Entries', async ({ page, api, journal }) => {
+  const word = `quiet${Math.random().toString(36).slice(2, 8)}`
+  const other = await api.createJournal({ name: `Other ${journal.name}` })
+  await api.createEntry({ journalId: journal.id, bodyMd: `# Hidden ${word}` })
+  await api.createEntry({ journalId: other.id, bodyMd: `# Shown ${word}` })
+  const list = entriesPane(page)
+  const hidden = list.getByRole('link', { name: `Hidden ${word}` })
+  const shown = list.getByRole('link', { name: `Shown ${word}` })
+  await page.goto('/')
+  await expect(hidden).toBeVisible()
+
+  await page.goto('/journals')
+  const edit = page.getByRole('button', { name: `Edit ${journal.name}`, exact: true })
+  await edit.click()
+  const dialog = page.getByRole('dialog', { name: 'Edit journal' })
+  await dialog.getByRole('switch', { name: 'Show in All Entries' }).click()
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(edit).toContainText('Not in All Entries')
+
+  await page.goto('/')
+  await expect(shown).toBeVisible() // the list has loaded
+  await expect(hidden).toBeHidden()
+  await page.goto(`/j/${journal.id}`)
+  await expect(hidden).toBeVisible()
+  await page.goto(`/search?q=${word}`)
+  await expect(page.getByRole('link', { name: `Hidden ${word}` })).toBeVisible()
+})
+
+test('a journal can add the location to new entries, whatever the account says', async ({
+  page,
+  context,
+  api,
+  journal,
+}) => {
+  await context.grantPermissions(['geolocation'])
+  await context.setGeolocation({ latitude: 51.5, longitude: -0.1 })
+  // A place asks for a weather preview, which would leave the machine.
+  await page.route('**/api/weather/preview*', (route) =>
+    route.fulfill({ status: 404, json: { error: 'not_found' } }),
+  )
+  // The account setting is off (the default). A second journal follows it.
+  const plain = await api.createJournal({ name: `Plain ${journal.name}` })
+  await page.goto('/journals')
+  await page.getByRole('button', { name: `Edit ${journal.name}`, exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Edit journal' })
+  await dialog.getByRole('button', { name: 'Add location and weather to new entries' }).click()
+  await dialog.getByRole('option', { name: 'On' }).click()
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(dialog).toBeHidden()
+
+  await page.goto(`/j/${journal.id}/new`)
+  const place = page.getByRole('button', { name: /^Place: / })
+  await expect(place).toBeVisible()
+
+  // Moved to a journal that doesn't want one, the automatic place goes; moved back, it returns.
+  const choose = async (name: string) => {
+    await page.getByRole('button', { name: 'Journal', exact: true }).click()
+    await page.getByRole('option', { name, exact: true }).click()
+  }
+  await choose(plain.name)
+  await expect(page.getByRole('button', { name: 'Add place' })).toBeVisible()
+  await choose(journal.name)
+  await expect(place).toBeVisible()
+
+  // A place picked by hand first is kept, and the browser isn't asked for another.
+  await page.goto(`/j/${plain.id}/new`)
+  await page.getByRole('button', { name: 'Add place' }).click()
+  await page.getByRole('button', { name: 'Use current location' }).click()
+  await page.getByRole('button', { name: 'Save coordinates only' }).click()
+  await expect(place).toBeVisible()
+  await page.evaluate(() => {
+    navigator.geolocation.getCurrentPosition = () => {
+      document.title = 'asked for the location'
+    }
+  })
+  await choose(journal.name)
+  await expect(page.getByRole('button', { name: 'Journal', exact: true })).toContainText(
+    journal.name,
+  )
+  await expect(place).toBeVisible()
+  await expect(page).not.toHaveTitle('asked for the location')
 })
 
 test('archiving takes a journal out of the nav', async ({ page, api, journal }) => {

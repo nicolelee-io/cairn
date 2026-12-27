@@ -18,6 +18,7 @@ import {
 import type { Db } from '../db/index.ts'
 import { attachments, entries, entryTags, journals, photos, tags } from '../db/schema.ts'
 import { entryCards } from './entries.ts'
+import { journalScope } from './journalScope.ts'
 
 /**
  * Insights are worked out on demand from the entries (no stored aggregates): SQLite can't turn an
@@ -28,12 +29,17 @@ import { entryCards } from './entries.ts'
 export function insightsRepo(db: Db, userId: string) {
   // Archived journals are left out of every insight (calendar, mood, stats, day list, On this day).
   // `journalId` narrows to one journal (the Entries calendar follows the journal being browsed).
-  const live = (journalId?: string) =>
+  // Journals hidden from All Entries are left out too unless `includeHidden` (the Insights page).
+  const live = (journalId?: string, includeHidden = false) =>
     and(
       eq(entries.userId, userId),
       isNull(entries.deletedAt),
       isNull(journals.archivedAt),
-      journalId ? eq(entries.journalId, journalId) : undefined,
+      journalId
+        ? eq(entries.journalId, journalId)
+        : includeHidden
+          ? undefined
+          : eq(journals.hideFromAll, false),
     )
 
   // A tombstoned journal's entries are gone with it.
@@ -43,7 +49,11 @@ export function insightsRepo(db: Db, userId: string) {
     isNull(journals.deletedAt),
   )
 
-  const rowsIn = (windows: { from: number; to: number }[], journalId?: string): InsightRow[] =>
+  const rowsIn = (
+    windows: { from: number; to: number }[],
+    journalId?: string,
+    includeHidden = false,
+  ): InsightRow[] =>
     db
       .select({
         id: entries.id,
@@ -56,7 +66,7 @@ export function insightsRepo(db: Db, userId: string) {
       .innerJoin(journals, journalJoin)
       .where(
         and(
-          live(journalId),
+          live(journalId, includeHidden),
           or(
             ...windows.map((w) => and(gte(entries.createdAt, w.from), lt(entries.createdAt, w.to))),
           ),
@@ -75,7 +85,7 @@ export function insightsRepo(db: Db, userId: string) {
         .innerJoin(journals, journalJoin)
         .where(
           and(
-            live(),
+            live(undefined, true),
             gte(entries.createdAt, dayWindowUtc(from).from),
             lt(entries.createdAt, dayWindowUtc(today).to),
           ),
@@ -96,7 +106,9 @@ export function insightsRepo(db: Db, userId: string) {
         .innerJoin(tags, eq(tags.id, entryTags.tagId))
         .innerJoin(entries, eq(entries.id, entryTags.entryId))
         .innerJoin(journals, journalJoin)
-        .where(and(eq(entryTags.userId, userId), isNull(tags.deletedAt), live(), inRange))
+        .where(
+          and(eq(entryTags.userId, userId), isNull(tags.deletedAt), live(undefined, true), inRange),
+        )
         .groupBy(tags.id)
         .orderBy(sql`count(*) desc`, sql`lower(${tags.name})`)
         .limit(1)
@@ -115,21 +127,21 @@ export function insightsRepo(db: Db, userId: string) {
         })
         .from(entries)
         .innerJoin(journals, journalJoin)
-        .where(live())
+        .where(live(undefined, true))
         .all()
         .map(({ body, ...r }) => ({ ...r, words: countWords(body) }))
       return { ...computeStats(rows, today, range), topTag: topTag(today, range) }
     },
 
-    /** `month` is 'YYYY-MM'. */
-    month(month: string, journalId?: string): InsightsMonth {
+    /** `month` is 'YYYY-MM'. `includeHidden` is for the Insights page (see `live`). */
+    month(month: string, journalId?: string, includeHidden = false): InsightsMonth {
       const first = `${month}-01`
       const next = new Date(`${first}T00:00:00Z`)
       next.setUTCMonth(next.getUTCMonth() + 1)
       // From 14h before the month starts in UTC to 14h after it ends.
       const from = dayWindowUtc(first).from
       const to = dayWindowUtc(next.toISOString().slice(0, 10)).from + 2 * MAX_UTC_OFFSET_MS
-      return computeMonth(rowsIn([{ from, to }], journalId), month)
+      return computeMonth(rowsIn([{ from, to }], journalId, includeHidden), month)
     },
 
     /**
@@ -162,34 +174,28 @@ export function insightsRepo(db: Db, userId: string) {
 
     /**
      * Every month ('YYYY-MM', oldest first) that has an entry on one of its local days, for the
-     * entry list's month picker. Archived journals count only when named, like the timeline.
+     * entry list's month picker, over the same journals as the timeline.
      */
     monthsWithEntries(journalId?: string): string[] {
       const rows = db
         .select({ createdAt: entries.createdAt, timezone: entries.timezone })
         .from(entries)
         .innerJoin(journals, journalJoin)
-        .where(
-          and(
-            eq(entries.userId, userId),
-            isNull(entries.deletedAt),
-            journalId ? eq(entries.journalId, journalId) : isNull(journals.archivedAt),
-          ),
-        )
+        .where(and(eq(entries.userId, userId), isNull(entries.deletedAt), journalScope(journalId)))
         .all()
       const months = new Set(rows.map((r) => localDayHour(r.createdAt, r.timezone).day.slice(0, 7)))
       return [...months].sort()
     },
 
     /**
-     * Numbers for the Details view. Archived journals count only when named, like the timeline and
-     * the media feed.
+     * Numbers for the Details view, over the same journals as the timeline and the media feed. Only
+     * the streaks also count journals hidden from All Entries, so they agree with Insights.
      */
     details(today: string, journalId?: string): InsightsDetails {
       const scope = and(
         eq(entries.userId, userId),
         isNull(entries.deletedAt),
-        journalId ? eq(entries.journalId, journalId) : isNull(journals.archivedAt),
+        journalScope(journalId),
       )
       const rows = db
         .select({
@@ -203,8 +209,20 @@ export function insightsRepo(db: Db, userId: string) {
         .where(scope)
         .all()
       const days = [...new Set(rows.map((r) => localDayHour(r.createdAt, r.timezone).day))].sort()
+      const streakRows = journalId
+        ? rows
+        : db
+            .select({
+              createdAt: entries.createdAt,
+              timezone: entries.timezone,
+              body: entries.bodyMd,
+            })
+            .from(entries)
+            .innerJoin(journals, journalJoin)
+            .where(live(undefined, true))
+            .all()
       const { currentStreak, longestStreak } = computeStats(
-        rows.map((r) => ({ ...r, mood: null })),
+        streakRows.map((r) => ({ ...r, mood: null })),
         today,
         'all',
       )
@@ -229,13 +247,19 @@ export function insightsRepo(db: Db, userId: string) {
     },
 
     /** The entries written on one local day, newest first (live journals only). */
-    day(date: string, journalId?: string): InsightsDay {
+    day(date: string, journalId?: string, includeHidden = false): InsightsDay {
       const w = dayWindowUtc(date)
       const found = db
         .select({ e: entries })
         .from(entries)
         .innerJoin(journals, journalJoin)
-        .where(and(live(journalId), gte(entries.createdAt, w.from), lt(entries.createdAt, w.to)))
+        .where(
+          and(
+            live(journalId, includeHidden),
+            gte(entries.createdAt, w.from),
+            lt(entries.createdAt, w.to),
+          ),
+        )
         .orderBy(desc(entries.createdAt), desc(entries.id))
         .all()
         .map((r) => r.e)
@@ -243,7 +267,10 @@ export function insightsRepo(db: Db, userId: string) {
       return { items: entryCards(db, userId, found) }
     },
 
-    /** Entries from earlier years on `date`'s month and day (Feb 29 only in leap years). */
+    /**
+     * Entries from earlier years on `date`'s month and day (Feb 29 only in leap years). Journals
+     * hidden from All Entries stay out: this puts entries in front of you unasked.
+     */
     onThisDay(date: string): OnThisDay {
       const [year, md] = [Number(date.slice(0, 4)), date.slice(4)]
       const oldest = db

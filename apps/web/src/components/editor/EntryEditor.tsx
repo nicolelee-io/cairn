@@ -142,14 +142,19 @@ export function EntryEditor({
   const [weatherOpen, setWeatherOpen] = useState(false)
   const [tagsOpen, setTagsOpen] = useState(false)
 
-  // The "add location to new entries" setting: a fresh entry (not a restored draft) starts with
-  // where you are. Weather follows on its own when the entry with a place is saved. A refusal or
-  // failure just leaves the place empty. The place goes into the baseline too, so an entry you never
-  // typed in isn't a draft worth keeping.
-  const autoLocate = useMe().data?.autoLocation === true && isNew && !draft.wasRestored
-  const [locating, setLocating] = useState(autoLocate)
+  // The "add location to new entries" setting (the journal's own, or the account's): a fresh entry
+  // (not a restored draft) starts with where you are. Weather follows on its own when the entry with
+  // a place is saved. A refusal or failure just leaves the place empty. The place goes into the
+  // baseline too, so an entry you never typed in isn't a draft worth keeping.
+  const accountLocates = useMe().data?.autoLocation === true
+  const wantsPlace = (journalId: string) =>
+    journals.find((j) => j.id === journalId)?.autoLocation ?? accountLocates
+  const autoLocate = isNew && !draft.wasRestored && wantsPlace(fields.journalId)
+  const [located, setLocated] = useState(false)
+  const autoPlace = useRef<DraftFields['location']>(null)
   useEffect(() => {
-    if (!autoLocate) return
+    // A place picked by hand is kept, so there is nothing to ask the browser for.
+    if (!autoLocate || latest.current.fields.location) return
     let live = true
     void (async () => {
       try {
@@ -158,6 +163,7 @@ export function EntryEditor({
           bareLocation(pos.coords.latitude, pos.coords.longitude),
         )
         if (!live) return
+        autoPlace.current = place
         // Weather follows the place: automatic, and previewed in the chip below.
         const add = <T extends DraftFields>(f: T): T =>
           f.location ? f : { ...f, location: place, weather: f.weather ?? { auto: true } }
@@ -166,13 +172,31 @@ export function EntryEditor({
       } catch {
         // Permission refused, no GPS, or insecure origin: nothing to add.
       } finally {
-        if (live) setLocating(false)
+        if (live) setLocated(true)
       }
     })()
     return () => {
       live = false
     }
-  }, [autoLocate, setBaseline, setFields])
+  }, [autoLocate, latest, setBaseline, setFields])
+
+  // Moving a new entry to another journal follows that journal's setting: a place is looked up if
+  // it wants one, and one added by itself (not picked by hand) goes if it doesn't.
+  const chooseJournal = (journalId: string) => {
+    const before = autoLocate
+    const after = isNew && !draft.wasRestored && wantsPlace(journalId)
+    if (after && !before) setLocated(!!latest.current.fields.location)
+    if (before && !after && autoPlace.current) {
+      const added = autoPlace.current
+      const drop = <T extends DraftFields>(f: T): T =>
+        f.location === added
+          ? { ...f, location: null, weather: f.weather && 'auto' in f.weather ? null : f.weather }
+          : f
+      setBaseline(drop)
+      set(drop)
+    }
+    set({ journalId })
+  }
 
   // A new place or time: weather nobody chose by hand follows it (see weatherAfterMove).
   const baselineSource = source.kind === 'edit' ? (source.detail.weather?.source ?? null) : null
@@ -579,8 +603,8 @@ export function EntryEditor({
       <EntryMetaBar
         fields={fields}
         journals={journals}
-        locating={locating && isNew}
-        onJournal={(journalId) => set({ journalId })}
+        locating={autoLocate && !located}
+        onJournal={chooseJournal}
         onDone={focusText}
         onDate={() => setDateOpen(true)}
         onPlace={() => setPlaceOpen(true)}

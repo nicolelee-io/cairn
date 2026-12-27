@@ -46,7 +46,8 @@ cairn-export-2026-10-30.zip
 {
   "journal": {
     "name": "Journal name", "color": "#7B7B45" | null, "description": "text" | null,
-    "archivedAt": 1793370194788 | null, "sortOrder": 0
+    "archivedAt": 1793370194788 | null, "sortOrder": 0,
+    "hideFromAll": false, "autoLocation": true | false | null
   }
 }
 ```
@@ -134,7 +135,7 @@ One item per attachment of that kind, in the entry's order. Keys as for photos (
 
 `npm run import:journal -- <export.zip|folder>` (or `import-journal.js` in the image) reads the `cairn` extras when they are there, and falls back to plain Day One behaviour for any that are missing or malformed (a bad extra is dropped, not an error). What comes back:
 
-- **Journal:** its real name (the file name had characters stripped), colour, order and archived state. These apply only to a journal the import creates; a journal that already exists keeps its own settings.
+- **Journal:** its real name (the file name had characters stripped), colour, order, archived state, and its settings (out of All Entries; location for new entries, null meaning the account's). These apply only to a journal the import creates; a journal that already exists keeps its own settings.
 - **Entry:** mood and the machine suggestion, the dates to the millisecond (Day One's are rounded), and `source` (an entry written in Cairn comes back as one: no Day One original is kept for it). It gets a new Cairn id, so the same export can be imported into another instance.
 - **Place:** the saved label and Google place id.
 - **Weather:** where it came from (`google` or `manual` stay that, so a later move can refetch Google's, and `dayone` is never overwritten), the canonical condition, day/night, feels-like and fetch time. The Day One `weatherCode` is then only a rendering of those.

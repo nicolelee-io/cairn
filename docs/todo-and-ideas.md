@@ -14,11 +14,7 @@ Features and ideas to build; finished ones move to [todo-completed.md](todo-comp
 
 ## Next
 
-Planned for 1.2.0, in this order.
-
-- Option to hide a journal from All Entries: a per-journal setting that leaves its entries out of the combined list while the journal stays in the nav and stays writable (archiving already hides one, but makes it read-only). Decided 2026-12-27: it covers All Entries with its calendar, map and photo views, and On this day; search and the Insights stats still include the journal, so its entries can be found and the streak does not break. Needs a journal column (a migration), the journal edit dialog, the server queries that skip archived journals today, and the same rule offline (`lib/localRead.ts`). Fix with it (tech-debt.md): the repeated `toJournal` in `routes/sync.ts`, and `JournalDialog.tsx`'s hand-made textarea and `autoFocus`. _Est: Sonnet, M (small in each place, but many places)._
-
-- Per-journal auto-add location (Day One has it): a journal setting that overrides the account's "Add location and weather to new entries" for new entries in that journal (on, off, or follow the account). Build with the hide option above: same table and dialog, so one migration can cover both. _Est: Sonnet, S to M (a journal column, the journal edit dialog, and the new-entry check)._
+Nothing picked. Everything planned for 1.2.0 is built.
 
 ## Soon
 

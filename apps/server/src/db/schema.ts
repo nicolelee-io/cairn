@@ -87,6 +87,10 @@ export const journals = sqliteTable(
     createdAt: integer('created_at').notNull(),
     archivedAt: integer('archived_at'),
     sortOrder: integer('sort_order').notNull().default(0),
+    // Left out of All Entries and On this day (repo/journalScope.ts), but still searched and counted.
+    hideFromAll: integer('hide_from_all', { mode: 'boolean' }).notNull().default(false),
+    // Overrides the account's auto_location for new entries here; null follows the account.
+    autoLocation: integer('auto_location', { mode: 'boolean' }),
     // Set when a deleted journal leaves the trash (deleted forever, or past the retention): the row
     // stays as a scrubbed tombstone for sync. Deleted with null here = in the trash.
     purgedAt: integer('purged_at'),

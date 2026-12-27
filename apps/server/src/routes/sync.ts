@@ -5,6 +5,7 @@ import type { AuthEnv } from '../auth/middleware.ts'
 import type { Db } from '../db/index.ts'
 import { fileSizes } from '../storage/files.ts'
 import { toAttachment, toDetail } from './entries.ts'
+import { toSyncJournal } from './journals.ts'
 import { badRequest, reposFor } from './util.ts'
 
 const MAX_PAGE = 500
@@ -57,17 +58,7 @@ export function syncRoutes(db: Db, dataDir?: string) {
       cursor: page.cursor,
       hasMore: page.hasMore,
       reset: page.reset,
-      journals: page.journals.map((j) => ({
-        id: j.id,
-        name: j.name,
-        color: j.color,
-        icon: j.icon,
-        description: j.description,
-        archivedAt: j.archivedAt,
-        sortOrder: j.sortOrder,
-        createdAt: j.createdAt,
-        rev: j.rev,
-      })),
+      journals: page.journals.map(toSyncJournal),
       deletedJournalIds: page.deletedJournalIds,
       entries: page.entries.map((d) => {
         const { entry, location, weather, tags } = toDetail({ ...d, photos: [], attachments: [] })
