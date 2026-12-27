@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { addUser, memoryDb } from '../test-helpers.ts'
-import { summarize } from './entries.ts'
+import { summarize } from '@cairn/shared'
 import { createRepos } from './index.ts'
 
 let repos: ReturnType<typeof createRepos>

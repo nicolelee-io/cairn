@@ -350,8 +350,9 @@ export const templates = sqliteTable(
   (t) => [index('template_user_idx').on(t.userId, t.createdAt)],
 )
 
-// Instance-wide configuration set from the Settings screen (not user data, so no user_id): today
-// only the Google API key. Included in backups with the rest of the DB.
+// Instance-wide configuration set from the Settings screen (not user data, so no user_id):
+// the Google API key, photo quality, trash retention and so on. Included in backups with the rest
+// of the DB.
 export const appSettings = sqliteTable('app_setting', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),

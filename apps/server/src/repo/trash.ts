@@ -2,7 +2,6 @@ import { and, desc, eq, inArray, isNotNull, isNull, lt, notExists, or, sql } fro
 import {
   DEFAULT_TRASH_RETENTION_DAYS,
   TrashRetentionDaysSchema,
-  decodeCursor,
   encodeCursor,
   trashPurgeAt,
   type TrashCount,
@@ -25,6 +24,7 @@ import { indexEntry } from '../search/index.ts'
 import { appSettingsRepo } from './appSettings.ts'
 import { JournalArchivedError, entryCards, entryRepo } from './entries.ts'
 import { nextRev } from './rev.ts'
+import { parseCursor } from './cursor.ts'
 
 // The trash is the rows with `deleted_at` set and `purged_at` null. Deleting is unchanged (every
 // other query already leaves deleted rows out); this file restores and purges them. A journal's
@@ -179,7 +179,7 @@ export function trashRepo(db: Db, userId: string) {
     /** Entries in the trash whose journal is live, most recently deleted first. */
     entries({ cursor, limit = 50 }: { cursor?: string; limit?: number } = {}): TrashEntriesPage {
       const days = trashRetentionDays(db)
-      const c = cursor ? decodeCursor(cursor) : null
+      const c = parseCursor(cursor)
       const rows = db
         .select({ e: entries })
         .from(entries)
@@ -376,8 +376,6 @@ export function trashRepo(db: Db, userId: string) {
     },
   }
 }
-
-export type TrashRepo = ReturnType<typeof trashRepo>
 
 /**
  * Maintenance, so not scoped to one user (like `purgeExpiredSessions`): purges what has been in

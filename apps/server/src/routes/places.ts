@@ -28,7 +28,7 @@ const Details = z.object({
 export function placeRoutes(keys: GoogleKeys) {
   const r = new Hono<AuthEnv>()
 
-  // The key belongs to the instance, not a user; there is only one user to set it.
+  // The key belongs to the instance, not a user; app.ts lets only admins at these.
   r.get('/key', (c) => c.json(keys.status()))
   r.put('/key', async (c) => {
     const body = await parseBody(c, SetGoogleKeySchema)

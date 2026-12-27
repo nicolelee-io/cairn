@@ -101,6 +101,9 @@ describe('sample export (zip)', () => {
     const r = await importZip()
     expect(sum(r, 'imported')).toBe(0)
     expect(sum(r, 'skipped')).toBe(15)
+    // Nothing was read or changed, so there is nothing to warn about.
+    expect(r.brokenPlaceholders).toBe(0)
+    expect(r.warnings).toEqual([])
     expect(r.photosImported).toBe(0)
     expect(listEntries(h.db, userId, { limit: 100 }).map((e) => [e.id, e.rev])).toEqual(before)
     expect(repos.journals.list({ includeArchived: true })).toHaveLength(2)
@@ -271,28 +274,30 @@ describe('quirks seen in a real export (folder source)', () => {
   }
 
   it('handles placeholders, attachments, ordering, missing files, bad timezone and odd keys', async () => {
-    const dir = build(
-      [
-        {
-          uuid: 'A1',
-          creationDate: T,
-          modifiedDate: '2024-03-11T15:00:00Z',
-          timeZone: 'America/New_York',
-          // Text order (P2, P1) differs from orderInEntry (P1, P2); also a duplicate ref, a broken
-          // placeholder, a video, and a photo whose file is absent.
-          text: 'a ![](dayone-moment://P2) b ![](dayone-moment://P1) c ![](dayone-moment://P1)\n![](dayone-moment://undefined)\n![](dayone-moment:/video/V1)\n![](dayone-moment://P3)\n\\- kept \\. escapes',
-          photos: [photo('P1', 'aaaa', 0), photo('P2', 'bbbb', 1), photo('P3', 'cccc', 2)],
-          videos: [{ identifier: 'V1', md5: 'dddd', type: 'mp4', orderInEntry: 3 }],
-          weather: { weatherCode: 'clear', temperatureCelsius: 3 },
-          futureKey: 1,
-        },
-        { uuid: 'A2', creationDate: T, timeZone: 'Not/AZone', text: '', tags: ['x', 'x', ' y '] },
-        { uuid: 'A3', creationDate: 'garbage' },
-        { creationDate: T },
-      ],
-      { 'photos/aaaa.jpg': 'ONE', 'photos/bbbb.jpg': 'TWO', 'videos/dddd.mp4': 'VID' },
-    )
-    const r = await run(dir)
+    // `run` deletes the folder, so each run gets its own.
+    const make = () =>
+      build(
+        [
+          {
+            uuid: 'A1',
+            creationDate: T,
+            modifiedDate: '2024-03-11T15:00:00Z',
+            timeZone: 'America/New_York',
+            // Text order (P2, P1) differs from orderInEntry (P1, P2); also a duplicate ref, a broken
+            // placeholder, a video, and a photo whose file is absent.
+            text: 'a ![](dayone-moment://P2) b ![](dayone-moment://P1) c ![](dayone-moment://P1)\n![](dayone-moment://undefined)\n![](dayone-moment:/video/V1)\n![](dayone-moment://P3)\n\\- kept \\. escapes',
+            photos: [photo('P1', 'aaaa', 0), photo('P2', 'bbbb', 1), photo('P3', 'cccc', 2)],
+            videos: [{ identifier: 'V1', md5: 'dddd', type: 'mp4', orderInEntry: 3 }],
+            weather: { weatherCode: 'clear', temperatureCelsius: 3 },
+            futureKey: 1,
+          },
+          { uuid: 'A2', creationDate: T, timeZone: 'Not/AZone', text: '', tags: ['x', 'x', ' y '] },
+          { uuid: 'A3', creationDate: 'garbage' },
+          { creationDate: T },
+        ],
+        { 'photos/aaaa.jpg': 'ONE', 'photos/bbbb.jpg': 'TWO', 'videos/dddd.mp4': 'VID' },
+      )
+    const r = await run(make())
 
     expect(r.journals[0]).toMatchObject({ name: '📖 Journal', imported: 2, failed: 2 })
     expect(r.failures.map((f) => f.uuid)).toContain('A3')
@@ -302,6 +307,13 @@ describe('quirks seen in a real export (folder source)', () => {
     expect(r.warnings.join('\n')).toContain('videos/dddd.mp4 is not a PDF, MP4, MOV or M4A')
     expect(r.brokenPlaceholders).toBe(2) // "undefined" and the photo with no file
     expect(r.unmappedKeys).toEqual({ futureKey: 1 })
+
+    // Again: the entries already there are skipped without a word about their keys or media.
+    const again = await run(make())
+    expect(again.journals[0]).toMatchObject({ imported: 0, skipped: 2, failed: 2 })
+    expect(again.unmappedKeys).toEqual({})
+    expect(again.brokenPlaceholders).toBe(0)
+    expect(again.warnings).toEqual([])
 
     const repos = createRepos(h.db, userId)
     const a1 = repos.entries.detail(listEntries(h.db, userId).find((e) => e.sourceId === 'A1')!.id)!

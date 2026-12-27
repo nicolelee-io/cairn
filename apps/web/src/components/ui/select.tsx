@@ -3,7 +3,7 @@ import { cn } from '../../lib/cn.ts'
 import { Icon } from '../Icon.tsx'
 import { JournalDot } from '../JournalBadge.tsx'
 
-export interface SelectOption {
+interface SelectOption {
   value: string
   label: string
   /** A colour dot before the label (journals); '' uses the theme colour. */

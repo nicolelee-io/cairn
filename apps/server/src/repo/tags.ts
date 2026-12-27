@@ -241,5 +241,3 @@ export function tagRepo(db: Db, userId: string) {
     },
   }
 }
-
-export type TagRepo = ReturnType<typeof tagRepo>

@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate } from 'react-router'
 import {
   JournalSchema,
@@ -14,7 +14,7 @@ import { useMe } from '../auth/useAuth.ts'
 import { api } from './api.ts'
 import { deleteEntryOrQueue, isUnreachable } from './outbox.ts'
 import { parentOf } from './navigation.ts'
-import { invalidateAfterSave, invalidateMe, keys } from './queries.ts'
+import { invalidateAfterTrash, keys } from './queries.ts'
 import { showToast } from './toast.ts'
 
 // Deleted entries and journals go to the trash (server: repo/trash.ts) for the server's retention
@@ -70,13 +70,6 @@ export function useTrashSettings(enabled = true) {
     queryFn: () => api('/admin/trash', { schema: TrashSettingsSchema }),
     enabled,
   })
-}
-
-/** After anything left or entered the trash: lists, counts, journals and storage. */
-export function invalidateAfterTrash(qc: QueryClient) {
-  invalidateAfterSave(qc)
-  invalidateMe(qc)
-  void qc.invalidateQueries({ queryKey: keys.storage })
 }
 
 export const restoreEntry = (id: string) =>

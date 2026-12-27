@@ -12,7 +12,7 @@ import { ConfirmDialog } from '../components/ui/dialog.tsx'
 import { kindOf, cancelQueuedDelete, waitingDeletes } from '../lib/outbox.ts'
 import type { OutboxRow } from '../lib/localDb.ts'
 import { useOutboxState } from '../lib/useOutbox.ts'
-import { invalidateAfterSave } from '../lib/queries.ts'
+import { invalidateAfterSave, invalidateAfterTrash } from '../lib/queries.ts'
 import { openMenuFrom, useMenuTrigger, type MenuAction } from '../lib/contextMenu.ts'
 import { errorCode } from '../lib/api.ts'
 import { plural, shortDate } from '../lib/format.ts'
@@ -23,7 +23,6 @@ import { useServerDown } from '../lib/serverStatus.ts'
 import { showToast } from '../lib/toast.ts'
 import {
   emptyTrash,
-  invalidateAfterTrash,
   purgeEntry,
   purgeJournal,
   restoreEntry,

@@ -9,7 +9,7 @@ import type { EditorHandle } from './cm/MarkdownEditor.tsx'
 import { foldedGroups, type ToolGroup } from './toolbarLayout.ts'
 import { attachMenu, blocksMenu, headingMenu, stylingMenu } from './toolbarMenus.ts'
 
-export const toolbarButton =
+const toolbarButton =
   // 48px on a touch screen, 44px under 380px wide: the five group buttons and undo/redo are seven.
   'state-layer grid size-9 pointer-coarse:size-12 pointer-coarse:max-[380px]:size-11 shrink-0 cursor-pointer place-items-center rounded-full text-on-surface-variant'
 

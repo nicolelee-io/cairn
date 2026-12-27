@@ -61,7 +61,7 @@ function DisplayNameDialog({ open, me, onClose }: { open: boolean; me: Me; onClo
   return (
     <Dialog open={open} onClose={close} title="Display name">
       <form
-        className="flex flex-col gap-3 pb-6"
+        className="flex flex-col gap-3"
         onSubmit={(e) => {
           e.preventDefault()
           if (trimmed && changed) update.mutate({ displayName: trimmed }, { onSuccess: onClose })
@@ -249,7 +249,7 @@ function CredentialsDialog({
       onClose={close}
       title={isPassword ? 'Change password' : 'Change username'}
     >
-      <form className="flex flex-col gap-3 pb-6" onSubmit={submit}>
+      <form className="flex flex-col gap-3" onSubmit={submit}>
         {isPassword ? (
           <p className="text-sm text-on-surface-variant">
             Every other device is signed out; this one stays signed in.

@@ -369,11 +369,14 @@ export type TimelinePage = z.infer<typeof TimelinePageSchema>
 
 // ---- Search ----
 
-/** A calendar day, 'YYYY-MM-DD' (a real one: 2026-02-31 is refused). */
-const DaySchema = z
+/** 'YYYY-MM-DD' that is a real calendar day (2026-02-31 is refused, and so is 2026-13-01). */
+export const DayKeySchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/)
-  .refine((d) => new Date(`${d}T00:00:00Z`).toISOString().startsWith(d), 'Not a real day')
+  .refine((s) => {
+    const d = new Date(`${s}T00:00:00Z`)
+    return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(s)
+  })
 
 /** Wrap the matched words in a result's `snippet` (private-use characters, so they can't clash with text). */
 export const SNIPPET_OPEN = '\uE000'
@@ -397,8 +400,8 @@ export const SearchQuerySchema = z
     /** Only entries with this mood. */
     mood: MoodSchema.optional(),
     /** Only entries written on or after / on or before this day, read in each entry's own timezone. */
-    from: DaySchema.optional(),
-    to: DaySchema.optional(),
+    from: DayKeySchema.optional(),
+    to: DayKeySchema.optional(),
     /** Archived journals are left out unless this is set or `journalId` names one. */
     includeArchived: z.stringbool().default(false),
     cursor: z.string().max(32).optional(),

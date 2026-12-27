@@ -2,6 +2,7 @@ import type { Context } from 'hono'
 import type { ZodType, z } from 'zod'
 import type { AuthEnv } from '../auth/middleware.ts'
 import type { Db } from '../db/index.ts'
+import { BadCursorError } from '../repo/cursor.ts'
 import { createRepos } from '../repo/index.ts'
 
 /** Handlers get a repo bundle already scoped to the session's user; they never see the schema. */
@@ -18,3 +19,13 @@ export async function parseBody<S extends ZodType>(
 
 export const badRequest = (c: Context) => c.json({ error: 'invalid_request' }, 400)
 export const notFound = (c: Context) => c.json({ error: 'not_found' }, 404)
+
+/** Answers with one page of a list, or a 400 for a malformed cursor; any other error stays a 500. */
+export function pageOr400<T extends object>(c: Context, page: () => T) {
+  try {
+    return c.json(page())
+  } catch (e) {
+    if (e instanceof BadCursorError) return badRequest(c)
+    throw e
+  }
+}

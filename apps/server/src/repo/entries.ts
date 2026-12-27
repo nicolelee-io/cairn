@@ -7,14 +7,7 @@ import type {
   TimelineItem,
   WeatherEdit,
 } from '@cairn/shared'
-import {
-  THUMBS_PER_CARD,
-  isAutoWeather,
-  decodeCursor,
-  encodeCursor,
-  summarize,
-  uuidv7,
-} from '@cairn/shared'
+import { THUMBS_PER_CARD, isAutoWeather, encodeCursor, summarize, uuidv7 } from '@cairn/shared'
 import type { Db } from '../db/index.ts'
 import {
   attachments,
@@ -26,14 +19,13 @@ import {
   photos,
   tags,
 } from '../db/schema.ts'
+import { parseCursor } from './cursor.ts'
 import { removeMedia, syncEntryMedia } from './media.ts'
 import { indexEntry, removeFromIndex } from '../search/index.ts'
 import type { NewWeather } from './imports.ts'
 import { replayOrFree } from './clientId.ts'
 import { nextRev } from './rev.ts'
 import { findTagId, writeEntryTags } from './tags.ts'
-
-export { summarize }
 
 export class RevConflictError extends Error {
   constructor(
@@ -272,7 +264,6 @@ export function entryRepo(db: Db, userId: string) {
   }
 
   return {
-    /** Timeline page, newest first. `before` is an entry created_at cursor. */
     /**
      * Places used by this user's entries, most recently written about first, one per distinct
      * place (its Google id, else its coordinates to ~10 m). Unnamed coordinates-only places are left
@@ -408,8 +399,7 @@ export function entryRepo(db: Db, userId: string) {
       /** Only entries carrying this tag (matched ignoring case). */
       tag?: string
     } = {}): { items: TimelineItem[]; nextCursor: string | null } {
-      const after = cursor ? decodeCursor(cursor) : null
-      if (cursor && !after) throw new Error('bad cursor')
+      const after = parseCursor(cursor)
       let tagged: ReturnType<typeof inArray> | undefined
       if (tag !== undefined) {
         const tagId = findTagId(db, userId, tag)
@@ -535,7 +525,7 @@ export function entryRepo(db: Db, userId: string) {
 
     /**
      * Returns undefined if the entry isn't this user's. With `baseRev`, refuses to overwrite a
-     * newer version (SPEC 4d); the conflict-copy flow comes with sync in Phase 7.
+     * newer version (SPEC 4d); the route answers 409 with the current one.
      */
     update(
       id: string,
@@ -631,5 +621,3 @@ export function entryRepo(db: Db, userId: string) {
     },
   }
 }
-
-export type EntryRepo = ReturnType<typeof entryRepo>

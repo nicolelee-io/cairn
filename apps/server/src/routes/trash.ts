@@ -12,7 +12,7 @@ import { JournalArchivedError } from '../repo/entries.ts'
 import { JournalDeletedError } from '../repo/trash.ts'
 import { toDetail } from './entries.ts'
 import { toJournal } from './journals.ts'
-import { notFound, reposFor } from './util.ts'
+import { notFound, pageOr400, reposFor } from './util.ts'
 
 const PAGE = 50
 
@@ -33,7 +33,7 @@ export function trashRoutes(db: Db) {
   r.get('/entries', (c) => {
     const limit = Math.min(Math.max(Number(c.req.query('limit')) || PAGE, 1), 200)
     const cursor = c.req.query('cursor') || undefined
-    return c.json<TrashEntriesPage>(reposFor(db, c).trash.entries({ cursor, limit }))
+    return pageOr400<TrashEntriesPage>(c, () => reposFor(db, c).trash.entries({ cursor, limit }))
   })
   r.get('/entries/:id', (c) => {
     const d = reposFor(db, c).trash.entryDetail(c.req.param('id'))

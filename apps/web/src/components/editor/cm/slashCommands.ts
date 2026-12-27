@@ -12,7 +12,7 @@ import { matchItems, type InsertContext, type InsertItem } from '../../../lib/in
 import { diffEdit } from '../../../lib/markdownEdit.ts'
 
 /** What the slash menu reads each time it opens; the editor keeps these current. */
-export interface SlashSource {
+interface SlashSource {
   items(): InsertItem[]
   context(): InsertContext
 }
@@ -22,7 +22,7 @@ export interface SlashSource {
  * step): the item is built on the text with the query already gone, and the difference between
  * that and the real text is what gets dispatched.
  */
-export function applySlash(
+function applySlash(
   view: EditorView,
   item: InsertItem,
   slash: number,

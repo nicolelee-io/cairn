@@ -11,7 +11,7 @@ export function Skeleton({ className }: { className?: string }) {
 }
 
 /** Same footprint as an `EntryCard`, so the list doesn't jump when the real rows arrive. */
-export function EntryCardSkeleton() {
+function EntryCardSkeleton() {
   return (
     <div aria-hidden="true" className="flex gap-3 rounded-xl bg-surface-container-low p-4">
       <div className="flex min-w-0 flex-1 flex-col gap-2">

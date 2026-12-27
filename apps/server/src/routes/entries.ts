@@ -20,7 +20,7 @@ import {
 import type { GoogleKeys } from '../places/index.ts'
 import { WeatherError } from '../weather/google.ts'
 import { refreshWeather, refreshWeatherFromCache } from '../weather/service.ts'
-import { badRequest, notFound, parseBody, reposFor } from './util.ts'
+import { badRequest, notFound, pageOr400, parseBody, reposFor } from './util.ts'
 
 const toEntry = (e: typeof entries.$inferSelect): Entry => ({
   id: e.id,
@@ -120,19 +120,15 @@ export function entryRoutes(db: Db, keys: GoogleKeys) {
 
   r.get('/', (c) => {
     const limit = Math.min(Math.max(Number(c.req.query('limit') ?? 50) || 50, 1), MAX_PAGE)
-    try {
-      return c.json(
-        reposFor(db, c).entries.timeline({
-          journalId: c.req.query('journalId') || undefined,
-          cursor: c.req.query('cursor') || undefined,
-          includeArchived: c.req.query('includeArchived') === 'true',
-          tag: c.req.query('tag') || undefined,
-          limit,
-        }),
-      )
-    } catch {
-      return badRequest(c) // malformed cursor
-    }
+    return pageOr400(c, () =>
+      reposFor(db, c).entries.timeline({
+        journalId: c.req.query('journalId') || undefined,
+        cursor: c.req.query('cursor') || undefined,
+        includeArchived: c.req.query('includeArchived') === 'true',
+        tag: c.req.query('tag') || undefined,
+        limit,
+      }),
+    )
   })
 
   r.get('/recent-places', (c) => c.json({ places: reposFor(db, c).entries.recentPlaces() }))

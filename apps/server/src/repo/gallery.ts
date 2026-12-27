@@ -1,13 +1,8 @@
 import { and, desc, eq, inArray, isNull, lt, or, type AnyColumn } from 'drizzle-orm'
-import {
-  ATTACHMENT_KINDS,
-  decodeCursor,
-  encodeCursor,
-  type MediaItem,
-  type MediaKind,
-} from '@cairn/shared'
+import { ATTACHMENT_KINDS, encodeCursor, type MediaItem, type MediaKind } from '@cairn/shared'
 import type { Db } from '../db/index.ts'
 import { attachments, entries, journals, photos } from '../db/schema.ts'
+import { parseCursor } from './cursor.ts'
 
 /**
  * The Media view's feed: photos and files that belong to a live entry, newest entry first. Photos
@@ -28,8 +23,7 @@ export function galleryRepo(db: Db, userId: string) {
       cursor?: string
       limit?: number
     } = {}): { items: MediaItem[]; nextCursor: string | null } {
-      const after = cursor ? decodeCursor(cursor) : null
-      if (cursor && !after) throw new Error('bad cursor')
+      const after = parseCursor(cursor)
       const want = (k: MediaKind) => !kinds || kinds.includes(k)
 
       // Archived journals are left out unless one is named, like the timeline.

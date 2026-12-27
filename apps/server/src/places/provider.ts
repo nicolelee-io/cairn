@@ -14,5 +14,5 @@ export interface PlacesProvider {
   reverse(latitude: number, longitude: number): Promise<Location | null>
 }
 
-/** The provider failed or refused; the route turns it into a 502. */
+/** The provider failed or refused; the route turns it into a 424. */
 export class PlacesError extends Error {}

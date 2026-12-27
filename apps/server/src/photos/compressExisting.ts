@@ -116,5 +116,3 @@ export function photoCompressor(db: Db, dataDir: string) {
     },
   }
 }
-
-export type PhotoCompressor = ReturnType<typeof photoCompressor>

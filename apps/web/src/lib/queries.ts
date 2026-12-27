@@ -24,6 +24,7 @@ import {
   type MediaKind,
 } from '@cairn/shared'
 import { z } from 'zod'
+import { TAGS_CACHE_PREFIX } from './cachePrefixes.ts'
 import { api } from './api.ts'
 import { getActiveUser } from './localDb.ts'
 import { withRememberedTags } from './tags.ts'
@@ -92,6 +93,13 @@ export function invalidateAfterSave(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: keys.insights })
 }
 
+/** After anything left or entered the trash: lists, counts, journals and storage. */
+export function invalidateAfterTrash(qc: QueryClient) {
+  invalidateAfterSave(qc)
+  invalidateMe(qc)
+  void qc.invalidateQueries({ queryKey: keys.storage })
+}
+
 /**
  * After tags were renamed, merged or deleted on the server: every entry that carried one changed,
  * so open entries and lists are re-read as well.
@@ -117,9 +125,6 @@ export const journalById = (journals: Journal[] | undefined, id: string | null |
 export function useJournal(id: string | null | undefined) {
   return journalById(useJournals().data, id)
 }
-
-/** Where the last tag list is kept on this device (per user, in localStorage). */
-export const TAGS_CACHE_PREFIX = 'cairn:tags-cache:'
 
 function readTagsCache(userId: string | null) {
   if (!userId) return undefined

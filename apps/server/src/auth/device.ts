@@ -46,4 +46,3 @@ export function knownDevices(db: Db) {
     },
   }
 }
-export type KnownDevices = ReturnType<typeof knownDevices>

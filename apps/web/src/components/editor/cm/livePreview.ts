@@ -16,7 +16,7 @@ import { stripAttachmentRef, stripPhotoRef } from '@cairn/shared'
 import { iconSvg, type IconName } from '../../Icon.tsx'
 
 /** What the photo widgets need from the page around the editor. */
-export interface PhotoHooks {
+interface PhotoHooks {
   open(id: string): void
 }
 export const photoHooks = Facet.define<PhotoHooks, PhotoHooks>({

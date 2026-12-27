@@ -175,6 +175,25 @@ const dailyKey = (userId: string) => `cairn:prompts-daily:${userId}`
 const categoryBagKey = (userId: string, categoryId: string) =>
   `cairn:prompts-bag:${userId}:${categoryId}`
 const pickKey = (userId: string) => `cairn:prompts-category:${userId}`
+/** Picks localStorage wouldn't take (blocked, a private window): they last until the page reloads. */
+const unsavedPicks = new Map<string, string | null>()
+function pickedCategory(userId: string): string | null {
+  if (unsavedPicks.has(userId)) return unsavedPicks.get(userId) ?? null
+  try {
+    return localStorage.getItem(pickKey(userId))
+  } catch {
+    return null
+  }
+}
+function rememberCategory(userId: string, id: string | null) {
+  try {
+    if (id) localStorage.setItem(pickKey(userId), id)
+    else localStorage.removeItem(pickKey(userId))
+    unsavedPicks.delete(userId)
+  } catch {
+    unsavedPicks.set(userId, id)
+  }
+}
 
 function loadBag(key: string): DailyState | null {
   try {
@@ -269,7 +288,7 @@ export function useCategoryPrompts(prompts: Prompt[] | undefined) {
   const categoryId = useMemo(() => {
     void version
     if (!userId || !prompts) return null
-    const picked = localStorage.getItem(pickKey(userId))
+    const picked = pickedCategory(userId)
     return picked && prompts.some((p) => p.categoryId === picked) ? picked : null
   }, [userId, prompts, version])
 
@@ -291,12 +310,7 @@ export function useCategoryPrompts(prompts: Prompt[] | undefined) {
 
   const choose = (id: string | null) => {
     if (!userId || !prompts) return
-    try {
-      if (id) localStorage.setItem(pickKey(userId), id)
-      else localStorage.removeItem(pickKey(userId))
-    } catch {
-      // Not remembered: it still applies until the page reloads.
-    }
+    rememberCategory(userId, id)
     if (id) {
       const mine = prompts.filter((p) => p.categoryId === id)
       const key = categoryBagKey(userId, id)

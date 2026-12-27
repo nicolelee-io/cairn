@@ -66,7 +66,7 @@ function Manager({
   categories: PromptCategory[]
   prompts: SuggestedPrompt[]
 }) {
-  // An id, not the category: the dialog then reads the list's copy. `null` is a new category.
+  // The category being edited, 'new' for one being added, null while the dialog is closed.
   const [editingCategory, setEditingCategory] = useState<PromptCategory | 'new' | null>(null)
   const [adding, setAdding] = useState(false)
   const [importing, setImporting] = useState(false)

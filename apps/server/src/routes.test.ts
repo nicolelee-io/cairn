@@ -674,6 +674,13 @@ describe('search', () => {
     ]) {
       expect((await a('GET', `/api/search?${qs}`)).status, qs).toBe(400)
     }
+    // Odd but well-formed input is never a server error.
+    for (const q of ['"', '%22a%20OR', '%00', 'a*%20NEAR(', '-', '%F0%9F%8C%8A', "'", 'title:x']) {
+      expect((await a('GET', `/api/search?q=${q}`)).status, q).toBe(200)
+    }
+    for (const day of ['2026-13-45', '2026-02-30', 'soon']) {
+      expect((await a('GET', `/api/search?from=${day}`)).status, day).toBe(400)
+    }
     // Starred alone is a valid listing of starred entries.
     expect((await a('GET', '/api/search?starred=true')).status).toBe(200)
     // Only punctuation: nothing to search for, which is an empty result, not an error.

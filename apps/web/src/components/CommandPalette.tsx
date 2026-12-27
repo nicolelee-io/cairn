@@ -45,7 +45,7 @@ function remember(id: string) {
  * How well a command matches what was typed: every word must appear in "group label". Higher is
  * better; null is no match. Starting the label, or a word in it, beats appearing inside one.
  */
-export function score(s: Pick<Shortcut, 'group' | 'label'>, query: string): number | null {
+function score(s: Pick<Shortcut, 'group' | 'label'>, query: string): number | null {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   if (words.length === 0) return 0
   const label = s.label.toLowerCase()

@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { MEDIA_KINDS, type MediaKind } from '@cairn/shared'
 import type { AuthEnv } from '../auth/middleware.ts'
 import type { Db } from '../db/index.ts'
-import { badRequest, reposFor } from './util.ts'
+import { badRequest, pageOr400, reposFor } from './util.ts'
 
 const MAX_PAGE = 100
 
@@ -15,18 +15,14 @@ export function mediaRoutes(db: Db) {
     const asked = c.req.query('kinds')
     const kinds = asked ? asked.split(',') : undefined
     if (kinds?.some((k) => !MEDIA_KINDS.includes(k as MediaKind))) return badRequest(c)
-    try {
-      return c.json(
-        reposFor(db, c).gallery.page({
-          journalId: c.req.query('journalId') || undefined,
-          kinds: kinds as MediaKind[] | undefined,
-          cursor: c.req.query('cursor') || undefined,
-          limit,
-        }),
-      )
-    } catch {
-      return badRequest(c) // malformed cursor
-    }
+    return pageOr400(c, () =>
+      reposFor(db, c).gallery.page({
+        journalId: c.req.query('journalId') || undefined,
+        kinds: kinds as MediaKind[] | undefined,
+        cursor: c.req.query('cursor') || undefined,
+        limit,
+      }),
+    )
   })
 
   return r

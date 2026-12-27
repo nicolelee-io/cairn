@@ -16,12 +16,11 @@ import {
 } from '@cairn/shared'
 import { z } from 'zod'
 import { ApiError, api, setOverlayHook } from './api.ts'
-import { invalidateAfterSave, invalidateMe, keys } from './queries.ts'
+import { invalidateAfterSave, invalidateAfterTrash, invalidateMe, keys } from './queries.ts'
 import { DraftSchema, loadDraft, saveDraft } from './draft.ts'
 import { getActiveUser, localDb, outboxKey, type OutboxKind, type OutboxRow } from './localDb.ts'
 import { isGatewayDown } from './serverStatus.ts'
 import { withTempUnit } from './tempUnit.ts'
-import { invalidateAfterTrash } from './trash.ts'
 
 // Saves made while the server can't be reached (Phase 7.2). The editor's Save normally goes straight
 // to the API; when the network is down it parks the exact request here instead, and `flushOutbox`
@@ -837,7 +836,6 @@ export const refreshOutbox = async (userId: string) => {
   }
 }
 export const dismissOutboxFailures = () => set({ failed: 0, review: null, message: null })
-export const resetOutboxFailures = dismissOutboxFailures
 
 let flushing = false
 

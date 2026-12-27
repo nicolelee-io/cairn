@@ -187,7 +187,12 @@ export function computeMonth(rows: InsightRow[], month: string): InsightsMonth {
   for (const r of rows) {
     const { day } = localDayHour(r.createdAt, r.timezone)
     if (!day.startsWith(month)) continue
-    const d = byDay.get(day) ?? { entries: 0, id: r.id ?? null, journalIds: new Set<string>(), moods: new Map() }
+    const d = byDay.get(day) ?? {
+      entries: 0,
+      id: r.id ?? null,
+      journalIds: new Set<string>(),
+      moods: new Map(),
+    }
     d.entries++
     if (d.entries > 1) d.id = null
     if (r.journalId) d.journalIds.add(r.journalId)
@@ -232,14 +237,6 @@ export const OnThisDaySchema = z.object({
 })
 export type OnThisDay = z.infer<typeof OnThisDaySchema>
 
-/** 'YYYY-MM-DD' that is a real calendar day. */
-export const DayKeySchema = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/)
-  .refine((s) => {
-    const d = new Date(`${s}T00:00:00Z`)
-    return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(s)
-  })
 export const MonthKeySchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)
 
 /** The UTC span that holds every instant whose local day, in any zone, is `day`. */

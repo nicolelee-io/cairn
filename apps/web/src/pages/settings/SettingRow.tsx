@@ -7,7 +7,7 @@ import { Switch } from '../../components/ui/switch.tsx'
 export type Scope = 'account' | 'device'
 
 /** The small "All your devices" / "This device only" line under a setting's description. */
-export function ScopeNote({ scope }: { scope: Scope }) {
+function ScopeNote({ scope }: { scope: Scope }) {
   return (
     <p className="mt-1 flex items-center gap-1 text-xs text-on-surface-variant">
       <Icon name={scope === 'device' ? 'mobile' : 'devices'} className="size-4" />

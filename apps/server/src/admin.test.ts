@@ -290,6 +290,7 @@ describe("admins get no route to another user's content", () => {
     expect(JSON.stringify(await json(await nosy('GET', '/api/trash/entries')))).not.toContain(
       entry.id,
     )
+    expect((await b('GET', '/api/trash/entries?cursor=junk')).status).toBe(400)
     expect((await nosy('POST', `/api/trash/entries/${entry.id}/restore`)).status).toBe(404)
     expect((await nosy('DELETE', `/api/trash/entries/${entry.id}`)).status).toBe(404)
     expect((await b('POST', `/api/trash/entries/${entry.id}/restore`)).status).toBe(200)

@@ -11,7 +11,7 @@ const GAP = 2
 const DIVIDER = 9
 
 /** Headings fold first (three buttons into one), then the lists, the attachments, the marks last. */
-export const FOLD_ORDER: ToolGroup[] = ['heading', 'blocks', 'attach', 'styling']
+const FOLD_ORDER: ToolGroup[] = ['heading', 'blocks', 'attach', 'styling']
 
 /** The groups, left to right, and how many buttons each has when it is open. */
 export function foldedGroups(

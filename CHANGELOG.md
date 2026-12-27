@@ -15,6 +15,12 @@ a minor release can include a database migration, a major one needs you to act w
 - After Ctrl+S, the editor no longer goes on saying "Draft saved" once the entry itself is saved.
 - The time wheels no longer stop on a row they were only passing when the device stalls for a moment,
   which could set the wrong time.
+- Importing the same Day One export again no longer reports broken photos for the entries it skips.
+- A search with an impossible date in its address (such as `2026-13-45`) is refused properly instead
+  of causing a server error.
+- The Prompts page no longer fails to open when the browser blocks local storage.
+- The dialogs for changing your display name, username and password no longer have extra space at the
+  bottom.
 - The backup container keeps to `BACKUP_TIME` even where the container's clock runs slow (seen under
   WSL2, where nightly backups drifted hours late), and a backup missed because the container was
   stopped or restarted now runs when it starts again.

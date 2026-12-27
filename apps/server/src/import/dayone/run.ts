@@ -158,6 +158,10 @@ export async function importDayOne(opts: ImportOptions): Promise<ImportReport> {
     rawItem: unknown,
     journalId: string,
   ): Promise<'imported' | 'skipped'> {
+    // Already imported: don't re-copy photos or touch it, and don't report on what it holds.
+    const reimportPurged = opts.reimportPurged ?? false
+    if (repos.imports.hasSource(e.uuid, e.cairn?.id, { reimportPurged })) return 'skipped'
+
     for (const k of Object.keys(rawItem as object)) {
       if (!KNOWN_ENTRY_KEYS.has(k)) report.unmappedKeys[k] = (report.unmappedKeys[k] ?? 0) + 1
     }
@@ -171,116 +175,108 @@ export async function importDayOne(opts: ImportOptions): Promise<ImportReport> {
       timezone = opts.defaultTimezone
     }
 
-    // Already imported: don't re-copy photos or touch it.
     const photos: NewPhoto[] = []
     const photoIdBySource = new Map<string, string>()
-    const reimportPurged = opts.reimportPurged ?? false
-    const alreadyThere = repos.imports.hasSource(e.uuid, e.cairn?.id, { reimportPurged })
-    if (!alreadyThere) {
-      const media = [...(e.photos ?? [])].sort(
-        (a, b) => (a.orderInEntry ?? 0) - (b.orderInEntry ?? 0),
-      )
-      for (const m of media) {
-        if (!SAFE.test(m.md5) || !SAFE.test(m.type)) throw new Error(`unsafe photo name ${m.md5}`)
-        assertFits(`photos/${m.md5}.${m.type}`, opts.maxPhotoBytes)
-        const bytes = await source.readFileBytes(`photos/${m.md5}.${m.type}`)
-        if (!bytes) {
-          report.photosMissing++
-          warn(`${e.uuid}: photo file photos/${m.md5}.${m.type} not in export`)
-          continue
-        }
-        const sha256 = createHash('sha256').update(bytes).digest('hex')
-        const ext = m.type.toLowerCase()
-        // As uploads do: kept as is, or compressed, per the server's photo quality.
-        const original = await storeOriginal(
-          opts.dataDir,
-          userId,
-          { bytes, sha256, ext, mime: mimeFor(ext) },
-          quality,
-        )
-
-        // A photo we can't decode keeps its original; Phase 3 falls back to it.
-        let img: ProcessedImage | null = null
-        try {
-          img = await processImage(bytes)
-        } catch (err) {
-          warn(`${e.uuid}: no derivatives for ${m.identifier}: ${(err as Error).message}`)
-        }
-        const displayPath = img ? photoPath(userId, 'display', sha256, 'webp') : null
-        const thumbPath = img ? photoPath(userId, 'thumb', sha256, 'webp') : null
-        if (img) {
-          storeOnce(opts.dataDir, displayPath!, img.display)
-          storeOnce(opts.dataDir, thumbPath!, img.thumb)
-        }
-        const id = repos.imports.newMediaId(createdAt + photos.length)
-        photoIdBySource.set(m.identifier, id)
-        photos.push({
-          id,
-          position: photos.length,
-          ...original,
-          displayPath,
-          thumbPath,
-          // Day One reports 0x0 for most photos, so prefer the real dimensions from the file.
-          width: img?.width ?? (m.width || null),
-          height: img?.height ?? (m.height || null),
-          sha256,
-          // Our own export says whether the photo had a date of its own; its `date` falls back to
-          // the entry's, which is no reason to call that when it was taken.
-          takenAt:
-            m.cairn?.takenAt !== undefined
-              ? m.cairn.takenAt
-              : (parseDate(m.date) ?? img?.takenAt ?? null),
-          latitude: m.cairn?.latitude !== undefined ? m.cairn.latitude : (img?.latitude ?? null),
-          longitude:
-            m.cairn?.longitude !== undefined ? m.cairn.longitude : (img?.longitude ?? null),
-          sourceRef: m.identifier,
-        })
+    const media = [...(e.photos ?? [])].sort(
+      (a, b) => (a.orderInEntry ?? 0) - (b.orderInEntry ?? 0),
+    )
+    for (const m of media) {
+      if (!SAFE.test(m.md5) || !SAFE.test(m.type)) throw new Error(`unsafe photo name ${m.md5}`)
+      assertFits(`photos/${m.md5}.${m.type}`, opts.maxPhotoBytes)
+      const bytes = await source.readFileBytes(`photos/${m.md5}.${m.type}`)
+      if (!bytes) {
+        report.photosMissing++
+        warn(`${e.uuid}: photo file photos/${m.md5}.${m.type} not in export`)
+        continue
       }
+      const sha256 = createHash('sha256').update(bytes).digest('hex')
+      const ext = m.type.toLowerCase()
+      // As uploads do: kept as is, or compressed, per the server's photo quality.
+      const original = await storeOriginal(
+        opts.dataDir,
+        userId,
+        { bytes, sha256, ext, mime: mimeFor(ext) },
+        quality,
+      )
+
+      // A photo we can't decode keeps its original; Phase 3 falls back to it.
+      let img: ProcessedImage | null = null
+      try {
+        img = await processImage(bytes)
+      } catch (err) {
+        warn(`${e.uuid}: no derivatives for ${m.identifier}: ${(err as Error).message}`)
+      }
+      const displayPath = img ? photoPath(userId, 'display', sha256, 'webp') : null
+      const thumbPath = img ? photoPath(userId, 'thumb', sha256, 'webp') : null
+      if (img) {
+        storeOnce(opts.dataDir, displayPath!, img.display)
+        storeOnce(opts.dataDir, thumbPath!, img.thumb)
+      }
+      const id = repos.imports.newMediaId(createdAt + photos.length)
+      photoIdBySource.set(m.identifier, id)
+      photos.push({
+        id,
+        position: photos.length,
+        ...original,
+        displayPath,
+        thumbPath,
+        // Day One reports 0x0 for most photos, so prefer the real dimensions from the file.
+        width: img?.width ?? (m.width || null),
+        height: img?.height ?? (m.height || null),
+        sha256,
+        // Our own export says whether the photo had a date of its own; its `date` falls back to
+        // the entry's, which is no reason to call that when it was taken.
+        takenAt:
+          m.cairn?.takenAt !== undefined
+            ? m.cairn.takenAt
+            : (parseDate(m.date) ?? img?.takenAt ?? null),
+        latitude: m.cairn?.latitude !== undefined ? m.cairn.latitude : (img?.latitude ?? null),
+        longitude: m.cairn?.longitude !== undefined ? m.cairn.longitude : (img?.longitude ?? null),
+        sourceRef: m.identifier,
+      })
     }
 
     // Videos, audio and PDFs: the original only, no derivatives.
     const attachments: NewAttachment[] = []
     const attachmentBySource = new Map<string, { id: string; filename: string }>()
-    if (!alreadyThere) {
-      for (const list of ATTACHMENT_LISTS) {
-        const media = [...(e[list.key] ?? [])].sort(
-          (a, b) => (a.orderInEntry ?? 0) - (b.orderInEntry ?? 0),
-        )
-        for (const m of media) {
-          if (!SAFE.test(m.md5) || !SAFE.test(m.type))
-            throw new Error(`unsafe ${list.kind} name ${m.md5}`)
-          const file = `${list.folder}/${m.md5}.${m.type}`
-          assertFits(file, opts.maxAttachmentBytes)
-          // Streamed: a Day One video can be hundreds of MB.
-          const stream = await source.openFile(file)
-          if (!stream) {
-            report.attachmentsMissing++
-            warn(`${e.uuid}: ${list.kind} file ${file} not in export`)
-            continue
-          }
-          const ext = m.type.toLowerCase()
-          const stored = await storeAttachmentStream(opts.dataDir, userId, stream, {
-            kind: list.kind,
-            ext,
-            mime: mimeFor(ext),
-          })
-          if (!stored.sniffed) warn(`${e.uuid}: ${file} is not a PDF, MP4, MOV or M4A; kept as is`)
-          const filename =
-            m.cairn?.filename ?? (m.pdfName ? `${m.pdfName}.${ext}` : `${list.kind}.${ext}`)
-          const id = repos.imports.newMediaId(createdAt + photos.length + attachments.length)
-          attachmentBySource.set(m.identifier, { id, filename })
-          attachments.push({
-            id,
-            kind: stored.kind,
-            position: attachments.length,
-            path: stored.path,
-            mime: stored.mime,
-            bytes: stored.bytes,
-            sha256: stored.sha256,
-            filename,
-            sourceRef: m.identifier,
-          })
+    for (const list of ATTACHMENT_LISTS) {
+      const media = [...(e[list.key] ?? [])].sort(
+        (a, b) => (a.orderInEntry ?? 0) - (b.orderInEntry ?? 0),
+      )
+      for (const m of media) {
+        if (!SAFE.test(m.md5) || !SAFE.test(m.type))
+          throw new Error(`unsafe ${list.kind} name ${m.md5}`)
+        const file = `${list.folder}/${m.md5}.${m.type}`
+        assertFits(file, opts.maxAttachmentBytes)
+        // Streamed: a Day One video can be hundreds of MB.
+        const stream = await source.openFile(file)
+        if (!stream) {
+          report.attachmentsMissing++
+          warn(`${e.uuid}: ${list.kind} file ${file} not in export`)
+          continue
         }
+        const ext = m.type.toLowerCase()
+        const stored = await storeAttachmentStream(opts.dataDir, userId, stream, {
+          kind: list.kind,
+          ext,
+          mime: mimeFor(ext),
+        })
+        if (!stored.sniffed) warn(`${e.uuid}: ${file} is not a PDF, MP4, MOV or M4A; kept as is`)
+        const filename =
+          m.cairn?.filename ?? (m.pdfName ? `${m.pdfName}.${ext}` : `${list.kind}.${ext}`)
+        const id = repos.imports.newMediaId(createdAt + photos.length + attachments.length)
+        attachmentBySource.set(m.identifier, { id, filename })
+        attachments.push({
+          id,
+          kind: stored.kind,
+          position: attachments.length,
+          path: stored.path,
+          mime: stored.mime,
+          bytes: stored.bytes,
+          sha256: stored.sha256,
+          filename,
+          sourceRef: m.identifier,
+        })
       }
     }
 

@@ -2,9 +2,8 @@
 // the local copy (lib/localDb.ts) holds the journals kept offline. Saves still waiting in the outbox stay.
 // That data belongs to the signed-in user, so it is deleted whenever the session ends. The prefix
 // matches the cache names in sw.js.
-import { CACHED_LIST_PREFIXES } from './cachePrefixes.ts'
+import { CACHED_LIST_PREFIXES, TAGS_CACHE_PREFIX } from './cachePrefixes.ts'
 import { clearLocalCopy, getActiveUser } from './localDb.ts'
-import { TAGS_CACHE_PREFIX } from './queries.ts'
 
 const DATA_CACHE_PREFIX = 'cairn-data-'
 

@@ -14,12 +14,13 @@ import { entries } from '../db/schema.ts'
 import { buildMatch } from '../search/match.ts'
 import { entryCards } from './entries.ts'
 import { findTagId } from './tags.ts'
+import { BadCursorError } from './cursor.ts'
 
 /** Offset into the result list: results are re-ranked on every request, so a keyset won't do. */
 const encodeCursor = (offset: number) => `o${offset}`
 function decodeCursor(cursor: string): number {
   const m = /^o(\d{1,7})$/.exec(cursor)
-  if (!m) throw new Error('bad cursor')
+  if (!m) throw new BadCursorError()
   return Number(m[1])
 }
 

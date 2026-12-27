@@ -3,7 +3,7 @@ import { useMe } from '../auth/useAuth.ts'
 import { cn } from '../lib/cn.ts'
 
 /** Where the caller's own picture is served; `v` versions the URL so a replaced one isn't stale. */
-export const avatarUrl = (updatedAt: number) => `/api/avatar?v=${updatedAt}`
+const avatarUrl = (updatedAt: number) => `/api/avatar?v=${updatedAt}`
 
 /**
  * The account's avatar circle: the picture when one is set, else the user's initial (also when the
