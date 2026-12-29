@@ -14,7 +14,7 @@ Features and ideas to build; finished ones move to [todo-completed.md](todo-comp
 
 ## Next
 
-Nothing picked. Everything planned for 1.2.0 is built.
+Nothing picked.
 
 ## Soon
 

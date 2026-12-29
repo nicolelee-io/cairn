@@ -7,7 +7,10 @@ a minor release can include a database migration, a major one needs you to act w
 
 ## [Unreleased]
 
-This release contains a database migration, which runs by itself on startup after taking a snapshot.
+## [1.2.0] - 2026-12-29
+
+This release contains a database migration, which runs by itself on startup after taking a
+snapshot. To go back to 1.1 afterwards, restore that snapshot (`/data/backups/pre-migrate-*.db`).
 
 ### Added
 
@@ -41,6 +44,11 @@ This release contains a database migration, which runs by itself on startup afte
 - The backup container keeps to `BACKUP_TIME` even where the container's clock runs slow (seen under
   WSL2, where nightly backups drifted hours late), and a backup missed because the container was
   stopped or restarted now runs when it starts again.
+
+### Security
+
+- Updated Hono and semver, which had published advisories. No way to exploit either through Cairn is
+  known.
 
 ## [1.1.0] - 2026-12-06
 
@@ -132,5 +140,7 @@ The first public release.
   (`TRUST_PROXY` for reverse proxies).
 - Server alerts through ntfy, and a notice in the app when the server has been updated.
 
-[Unreleased]: https://github.com/nicolelee-io/cairn/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/nicolelee-io/cairn/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/nicolelee-io/cairn/releases/tag/v1.2.0
+[1.1.0]: https://github.com/nicolelee-io/cairn/releases/tag/v1.1.0
 [1.0.0]: https://github.com/nicolelee-io/cairn/releases/tag/v1.0.0
